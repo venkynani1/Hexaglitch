@@ -1,5 +1,6 @@
 -- HEXAGLITCH game engine. Every rule that affects score, time or fairness lives here,
 -- inside Postgres, so no browser can change it. hx_*  = callable API, hxi_* = internal.
+-- Note: Supabase blocks DELETE/UPDATE without WHERE for API sessions (safeupdate), hence the explicit `where true`.
 
 -- ───────────────────────── helpers ─────────────────────────
 create or replace function hxi_ms(t timestamptz) returns bigint language sql immutable as $$
@@ -934,8 +935,8 @@ begin
   elsif p_action = 'start' then
     if e.phase <> 'LOBBY' then return jsonb_build_object('error', 'already_started'); end if;
     perform hxi_autofix();
-    delete from hx_progress; delete from hx_results; delete from hx_guesses; delete from hx_firsts; delete from hx_ach;
-    delete from hx_feed; delete from hx_world_log; delete from hx_rank_snap;
+    delete from hx_progress where true; delete from hx_results where true; delete from hx_guesses where true; delete from hx_firsts where true; delete from hx_ach where true;
+    delete from hx_feed where true; delete from hx_world_log where true; delete from hx_rank_snap where true;
     update hx_event set phase = 'COUNTDOWN', phase_started = now(), play_start = null, paused = false, finalized = false, reveal_at = null,
       phase_ends = now() + make_interval(secs => c.countdown_secs), version = version + 1 where id = 1;
   elsif p_action = 'practice' then
@@ -977,7 +978,7 @@ begin
     delete from hx_photos where squad_id = (p_arg->>'squad')::int;
     update hx_squads set photo_ver = 0, consent = false where id = (p_arg->>'squad')::int;
   elsif p_action = 'purge_photos' then
-    delete from hx_photos; update hx_squads set photo_ver = 0, consent = false;
+    delete from hx_photos where true; update hx_squads set photo_ver = 0, consent = false where true;
   elsif p_action = 'rename' then
     update hx_squads set name = left(btrim(p_arg->>'name'), 22) where id = (p_arg->>'squad')::int and length(btrim(p_arg->>'name')) >= 3;
   elsif p_action = 'new_display_key' then
@@ -987,14 +988,14 @@ begin
     update hx_config set host_hash = hxi_hash(p_arg->>'secret') where id = 1;
   elsif p_action = 'reset' then
     if p_arg->>'confirm' is distinct from 'RESET' then return jsonb_build_object('error', 'confirm_required'); end if;
-    delete from hx_progress; delete from hx_results; delete from hx_guesses; delete from hx_firsts; delete from hx_ach;
-    delete from hx_feed; delete from hx_world_log; delete from hx_rank_snap;
+    delete from hx_progress where true; delete from hx_results where true; delete from hx_guesses where true; delete from hx_firsts where true; delete from hx_ach where true;
+    delete from hx_feed where true; delete from hx_world_log where true; delete from hx_rank_snap where true;
     update hx_event set phase = 'LOBBY', phase_started = now(), play_start = null, phase_ends = null, paused = false, paused_at = null,
       finalized = false, reveal_at = null, announcement = null, version = version + 1 where id = 1;
   elsif p_action = 'wipe' then
     if p_arg->>'confirm' is distinct from 'WIPE' then return jsonb_build_object('error', 'confirm_required'); end if;
-    delete from hx_progress; delete from hx_results; delete from hx_guesses; delete from hx_firsts; delete from hx_ach;
-    delete from hx_feed; delete from hx_world_log; delete from hx_rank_snap; delete from hx_photos; delete from hx_players; delete from hx_squads;
+    delete from hx_progress where true; delete from hx_results where true; delete from hx_guesses where true; delete from hx_firsts where true; delete from hx_ach where true;
+    delete from hx_feed where true; delete from hx_world_log where true; delete from hx_rank_snap where true; delete from hx_photos where true; delete from hx_players where true; delete from hx_squads where true;
     perform setval('hx_squad_no', 1, false);
     update hx_event set phase = 'LOBBY', phase_started = now(), play_start = null, phase_ends = null, paused = false, paused_at = null,
       finalized = false, reveal_at = null, announcement = null, version = version + 1 where id = 1;

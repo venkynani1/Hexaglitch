@@ -1,6 +1,6 @@
 # Test report
 
-Run in the build sandbox against the real migrations on in-process Postgres 16 (PGlite), with the exported production site in headless Chrome. **Nothing below was run on a deployed Supabase project or on physical phones.**
+Run in the build sandbox against the real migrations on in-process Postgres 16 (PGlite), with the exported production site in headless Chrome. The database is now deployed on Supabase (see "Live database checks"); the browser suite and the 160-bot simulation numbers are from the local run. Nothing was run on physical phones.
 
 ## Results
 
@@ -23,6 +23,14 @@ latency ms: p50 6  p95 47  p99 175  max 1252
 ✓ zero failed requests
 top 3: Atomic Sparks 5400 | Electric Titans 5175 | Electric Wizards 5150
 ```
+
+## Live database checks (Supabase, Mumbai, shared free-tier project)
+
+- Migrations and seed applied: 202 challenges, 41 rank tables (820,000 rows), database about 86 MB. All tables RLS-locked; a direct table read with the public key returns nothing; 19 `hx_*` functions callable, 0 internal ones exposed.
+- A full automatic event (160 bot players, 40 squads, 30-second worlds) ran to COMPLETED on the live database with no host input after START.
+- That run found a real defect: Supabase rejects `DELETE` without `WHERE` for API sessions, so START/reset/wipe failed. Fixed (`where true`) and re-verified live.
+- Server-side cost per `hx_state` call, measured inside the database: 1.1–2.7 ms during worlds, 4.3 ms during the reveal (was 20 ms before the final board was cached in migration 0003). At ~80 polls per second that is roughly 0.2 CPU-seconds per second.
+- **Throughput from real networks is still unmeasured.** The test machine reaches Supabase through a proxy that capped it near 30 requests per second with ~350 ms round trips, so its numbers say nothing about the venue. Run `scripts/sim.mjs` from an office laptop on the venue Wi-Fi before the event.
 
 ## Acceptance checklist
 
@@ -51,11 +59,11 @@ top 3: Atomic Sparks 5400 | Electric Titans 5175 | Electric Wizards 5150
 | Winner reveal and replay | Pass | staged server-side; replay leaves scores identical |
 | Achievement card and poster download | Pass | browser test |
 | Uninterrupted 60-minute simulation | **Not run** | ran a ~3.5-minute compressed event; full-length run needs the deployed system |
-| Load test on the deployed app | **Not run** | `scripts/sim.mjs` is ready to point at Supabase |
+| Load test on the deployed app | **Partial** | full event completed on live Supabase; network throughput not measurable from the build machine |
 
 ## Known limits and open items
 
-1. Not deployed: no Supabase project or repository was provided yet.
+1. The database shares a free-tier Supabase project with the Onboard Goodies app (project limit reached). Event load lands on that database; free projects also pause after a week without activity.
 2. Real concurrency: in-process Postgres runs one statement at a time, so row-lock paths (join, role claim, scoring) are proven by constraint, not by true parallel load.
 3. Device coverage: only desktop Chrome in phone emulation. iOS Safari and mid-range Android need a hands-on pass (camera capture, keyboard, downloads).
 4. Scoring balance is uncalibrated: 100 points for a semantic word against 25 for a connection puzzle is the spec default. Playtest with two or three squads and adjust points in the host dashboard.
