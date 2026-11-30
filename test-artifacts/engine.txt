@@ -1,0 +1,117 @@
+✓ 160 players register concurrently
+✓ name validation
+✓ 40 squads formed, 160 players
+✓ squad codes unique
+✓ squad overbooking blocked (5th member)
+✓ bad join code rejected
+✓ duplicate role claim: exactly one winner
+✓ captain role cannot be double-claimed
+✓ four distinct roles in a squad
+✓ rejoin: wrong PIN rejected
+✓ rejoin: PIN restores session with a new token
+✓ rejoin: old token invalidated
+✓ rejoin: lockout after repeated failures
+✓ photo: non-captain cannot upload
+✓ photo: bad type rejected
+✓ photo: oversize rejected
+✓ photo: teammate sees own squad photo
+✓ photo: no consent → hidden from other squads
+✓ photo: no consent → hidden from projector
+✓ photo: consent → projector can show
+✓ photo: random key gets nothing
+✓ photo: declined squad is still ready (emblem fallback)
+✓ photo: host moderation removes it
+✓ pass verification returns public fields only
+✓ host: wrong secret unauthorized
+✓ host: display rejects bad key
+✓ all 29 password puzzles solvable (server-verified)
+✓ browser and server password validators agree on every rule
+✓ every accepted answer is recognised (case/spacing-insensitive)
+✓ garbage answers are never accepted
+✓ spelling tolerance: keybord → keyboard
+✓ spelling tolerance: programing langauges
+✓ numeric answers are exact: 13 ≠ 18
+✓ short answers are exact: coin ≠ corn
+✓ submit before start is closed
+✓ START → COUNTDOWN
+✓ late player auto-assigned to a squad at start
+✓ start twice is rejected
+✓ COUNTDOWN → WORLD_1 without host action
+✓ intro window: play starts intro_secs after phase start
+✓ answers closed during the intro animation
+✓ first challenge served, answer key not exposed
+✓ teammate cannot submit
+✓ unknown word → vocabulary message, no fake rank
+✓ guess normalised and ranked
+✓ rank matches the precomputed embedding rank
+✓ guess history shared with teammates
+✓ rank 1 → correct, +100
+✓ next challenge loads automatically
+✓ replayed submission cannot score twice
+✓ FIRST DECODE achievement recorded once
+✓ skip → next challenge, zero points
+✓ skipped challenge cannot be scored later
+✓ teammate suggestion reaches the captain
+✓ double-tap submit scores once
+✓ takeover blocked while captain is online
+✓ teammate takes over when captain drops
+✓ new captain can submit
+✓ answers rejected while paused
+✓ resume shifts the round end by the pause length
+✓ recorded time excludes the pause
+✓ extend adds time for everyone
+✓ WORLD_1 → WORLD_2 automatically at timer end
+✓ late answer for the closed world is rejected
+✓ world log records actual duration incl. extension
+✓ zero-point squad carries the whole world duration (plus the running world)
+✓ no minimum score needed: zero-point squad enters world 2
+✓ password rules delivered, solution withheld
+✓ wrong password rejected by server
+✓ five passwords → 500 pts
+✓ PASSWORD MASTERS + UNSTOPPABLE recognised
+✓ achievements add no points
+✓ submitted password strings are not stored anywhere
+✓ tie on points → lower recorded time ranks higher
+✓ identical points and time → shared rank
+✓ WORLD_3 reached
+✓ THE COMEBACK awarded at world end
+✓ choice: first wrong answer allows another attempt
+✓ choice: attempts exhausted → challenge closed with zero points
+✓ split clues: each of four phones gets a different clue
+✓ split clues never appear in the public payload of others
+✓ split clues: dropped teammates’ clues move to connected ones
+✓ group puzzle: wrong split rejected
+✓ group puzzle: correct split accepted in any order
+✓ all 64 Glitch District challenges accept their verified answer
+✓ bank exhaustion handled gracefully
+✓ rate limit: instant resubmission is throttled
+✓ WORLD_5: five locks of five different types
+✓ leaderboard blackout during the final world
+✓ locks can be solved in any order, 50 pts each
+✓ a solved lock cannot be solved again
+✓ all five locks → vault opens, next vault appears
+✓ VAULT BREAKERS recognised
+✓ partial vault (one lock skipped): points kept, moves on, not counted as opened
+✓ projector: no rankings during blackout, no secrets
+✓ WORLD_5 → RESULTS automatically, results finalised
+✓ scoring closed after the final world
+✓ leaderboard hidden before the reveal
+✓ RESULTS → WINNER_REVEAL, podium initially empty
+✓ reveal: third place first
+✓ reveal: then second place
+✓ reveal: champions last
+✓ podium entry has members, points, time, badges
+✓ full leaderboard after the reveal, with own entry
+✓ replay restarts the reveal
+✓ replay does not alter any score
+✓ host CSV export data complete
+✓ score integrity: every squad total equals the sum of its accepted answers
+✓ no challenge was ever resolved twice
+✓ event completes
+✓ reset requires confirmation
+✓ reset returns to lobby and keeps squads
+✓ practice mode starts
+✓ practice answers work but score nothing
+✓ practice ends back in the lobby with nothing carried over
+
+115 passed, 0 failed

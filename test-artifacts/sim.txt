@@ -1,0 +1,9 @@
+players 160, squads 40, world length 25s, duration 204s
+requests 23657 (116/s), failed 0
+latency ms: p50 6  p95 47  p99 175  max 1252
+✓ automatic phase sequence: COUNTDOWN → WORLD_1 → WORLD_2 → WORLD_3 → WORLD_4 → WORLD_5 → RESULTS → WINNER_REVEAL
+✓ all 40 squads on the final board
+✓ board ordered by points, then recorded time
+✓ every total equals solved × points per world
+✓ zero failed requests
+top 3: Atomic Sparks 5400 | Electric Titans 5175 | Electric Wizards 5150

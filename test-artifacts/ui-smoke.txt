@@ -1,0 +1,38 @@
+✓ splash shows logo, tagline and ENTER THE ARENA
+✓ squad created with a 5-character join code
+✓ all four members sync onto the captain’s lobby
+✓ SQUAD REGISTERED reveal after upload
+✓ photo stored compressed (≤ ~400 KB) with consent
+✓ pass downloads as PNG
+✓ pass downloads as PDF
+✓ host dashboard: counts, QR, bank health, START
+✓ projector registration layout with squad intro
+✓ host broadcast reaches players
+✓ synchronised countdown on phone
+✓ adventure map unlocks world 1
+✓ Semantic City starts by itself
+✓ colour-coded guess history with ranks
+✓ teammate idea appears for the captain
+✓ correct word scores 100 and loads word #2
+✓ teammates advance to word #2 too
+✓ pause overlay on phones
+✓ resume clears the overlay
+✓ automatic travel to Password Prison
+✓ rules reveal progressively (red/green cards)
+✓ PASSWORD CRACKED → next puzzle
+✓ Connection Island opens
+✓ split clues: captain sees a private clue
+✓ split clues: four phones, four different clues
+✓ Glitch District opens
+✓ five-in-a-row world flow works
+✓ Final Vault opens
+✓ solved lock lights up on the vault
+✓ projector hides rankings in the final world
+✓ blackout suspense screen
+✓ podium reveal: staged, starting with a held-back card
+✓ final leaderboard shown after the reveal
+✓ achievement card and championship poster download
+✓ session recovery with squad code + PIN
+✓ refresh keeps the (older) session out and points intact
+✓ teammate refresh restores straight into the event
+✓ no browser console/page errors

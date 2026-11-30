@@ -1,0 +1,2 @@
+Challenge bank: W0=6  W1=34  W2=22  W3=46  W4=64  W5=30 total=202
+✓ all challenges valid (answers in range, password solutions proven, semantic rank files present)

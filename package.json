@@ -1,0 +1,42 @@
+{
+  "name": "hexaglitch",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "dev:api": "node scripts/dev-api.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "bank:build": "tsx scripts/build-bank.ts",
+    "bank:validate": "tsx scripts/build-bank.ts --check",
+    "test:engine": "tsx scripts/test-engine.mjs",
+    "test:ui": "node scripts/ui-smoke.mjs",
+    "test:sim": "node scripts/sim.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.1.0",
+    "@fontsource/chakra-petch": "^5.1.0",
+    "jspdf": "^2.5.2",
+    "next": "^15.1.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.20",
+    "pg": "^8.13.1",
+    "postcss": "^8.4.49",
+    "puppeteer-core": "^23.10.0",
+    "tailwindcss": "^3.4.16",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
