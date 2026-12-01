@@ -6,7 +6,7 @@ import { Backdrop, Logo, Portal } from '@/components/Art';
 import { Arena, Lobby, PassScreen, Photoshoot, Register, Splash, SquadGate, errText } from '@/components/Onboarding';
 import { GameScreen } from '@/components/Game';
 import { MapOverlay } from '@/components/Map';
-import { AchievementScreen, Countdown, Reveal, Suspense, WorldIntro } from '@/components/Finale';
+import { AchievementScreen, Countdown, LinkedInScreen, Reveal, Suspense, WorldIntro } from '@/components/Finale';
 
 function SettingsSheet({ s, set, onClose }: { s: Settings; set: (p: Partial<Settings>) => void; onClose: () => void }) {
   const Row = ({ k, title, sub }: { k: keyof Settings; title: string; sub: string }) => (
@@ -33,7 +33,7 @@ export default function Page() {
   const { state, token, act, offset } = game;
   const [stage, setStage] = useState<'splash' | 'register'>('splash');
   const [view, setView] = useState<'lobby' | 'photo' | 'pass' | 'arena' | null>(null);
-  const [mapOpen, setMapOpen] = useState(false); const [card, setCard] = useState(false); const [showSettings, setShowSettings] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false); const [card, setCard] = useState(false); const [share, setShare] = useState(false); const [showSettings, setShowSettings] = useState(false);
   const [toast, setToast] = useState<{ k: number; text: string; gold?: boolean } | null>(null);
   const now = useServerNow(offset, 300);
   const seen = useRef({ feed: -1, ann: 0 });
@@ -72,7 +72,7 @@ export default function Page() {
     else if (!playing || !state.world || state.world.w !== w) body = (<div className="screen items-center justify-center text-center gap-3"><Backdrop /><Portal size={200} /><h1 className="text-2xl font-bold">{w === 0 ? 'PRACTICE ROUND STARTING' : 'ENTERING WORLD…'}</h1></div>);
     else { body = <GameScreen state={state} act={act} offset={offset} slow={settings.slow} onMap={() => setMapOpen(true)} />; inGame = true; }
   } else if (phase === 'RESULTS') body = <Suspense state={state} offset={offset} />;
-  else body = card && state.mine ? <AchievementScreen state={state} token={token} onBack={() => setCard(false)} /> : state.final ? <Reveal state={state} token={token} onCard={() => setCard(true)} /> : null;
+  else body = share && state.mine ? <LinkedInScreen state={state} onBack={() => setShare(false)} /> : card && state.mine ? <AchievementScreen state={state} token={token} onBack={() => setCard(false)} /> : state.final ? <Reveal state={state} token={token} onCard={() => setCard(true)} onShare={() => setShare(true)} /> : null;
 
   const capMember = state?.squad?.members.find((m) => m.role === 'captain');
   const canTake = !!state && inGame && state.me.role !== 'captain' && (!capMember || !capMember.on);

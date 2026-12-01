@@ -12,7 +12,7 @@ export async function openDb({ seed = true, semLimit = 0, hostSecret = 'host-sec
   const dir = path.join(root, 'supabase/migrations');
   for (const f of fs.readdirSync(dir).sort()) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
   const hash = crypto.createHash('sha256').update(hostSecret).digest('hex');
-  await db.query('update hx_config set host_hash = $1', [hash]);
+  await db.query('update hx_config set host_hash = $1, active = true', [hash]);
   if (seed) await seedDb(db, { semLimit });
   return db;
 }

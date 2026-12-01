@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const answer = (c) => (c.kind === 'semantic' ? { text: c.sec.word } : c.kind === 'password' ? { text: c.sec.solution } : c.kind === 'text' ? { text: c.sec.accept[0] } : c.kind === 'choice' ? { choice: c.sec.answer } : { groups: c.sec.groups });
 
 const h0 = await host('state'); if (!h0 || h0.error) { console.log('host auth failed', h0); process.exit(1); }
-if (h0.ev.phase !== 'LOBBY') await host('reset', { confirm: 'RESET' });
+await host('create_event', { event_name: 'Load test' });
 await host('config', { durations: { 1: WORLD_SECS, 2: WORLD_SECS, 3: WORLD_SECS, 4: WORLD_SECS, 5: WORLD_SECS } });
 console.log(`registering ${SQUADS * 4} players in ${SQUADS} squads…`);
 const squads = await Promise.all(Array.from({ length: SQUADS }, async (_, s) => {
@@ -60,11 +60,11 @@ done = true; await sleep(2500);
 lat.sort((a, b) => a - b); const pct = (p) => Math.round(lat[Math.floor(lat.length * p)]);
 const expect = ['COUNTDOWN', 'WORLD_1', 'WORLD_2', 'WORLD_3', 'WORLD_4', 'WORLD_5', 'RESULTS', 'WINNER_REVEAL'];
 const rows = final?.rows ?? []; const sorted = rows.every((r, i) => i === 0 || rows[i - 1].total > r.total || (rows[i - 1].total === r.total && rows[i - 1].rec_ms <= r.rec_ms));
-const pts = { 1: 100, 2: 100, 3: 25, 4: 25, 5: 50 }; const integrity = rows.every((r) => r.total === Object.entries(r.worlds).reduce((a, [w, v]) => a + v.solved * pts[w], 0));
+const pts = { 1: 100, 2: 100, 3: 25, 4: 25, 5: 50 }; const integrity = rows.every((r) => { const base = Object.entries(r.worlds).reduce((a, [w, v]) => a + v.solved * pts[w], 0); return r.total >= base && r.total === Object.values(r.worlds).reduce((a, v) => a + v.score, 0); });
 const out = [`players ${SQUADS * 4}, squads ${SQUADS}, world length ${WORLD_SECS}s, duration ${Math.round((Date.now() - t0) / 1000)}s`,
   `requests ${calls} (${Math.round(calls / ((Date.now() - t0) / 1000))}/s), failed ${errors}`, `latency ms: p50 ${pct(0.5)}  p95 ${pct(0.95)}  p99 ${pct(0.99)}  max ${Math.round(lat[lat.length - 1])}`,
   `${JSON.stringify(phases) === JSON.stringify(expect) ? '✓' : '✗'} automatic phase sequence: ${phases.join(' → ')}`, `${rows.length === SQUADS ? '✓' : '✗'} all ${SQUADS} squads on the final board`,
-  `${sorted ? '✓' : '✗'} board ordered by points, then recorded time`, `${integrity ? '✓' : '✗'} every total equals solved × points per world`, `${errors === 0 ? '✓' : '✗'} zero failed requests`,
+  `${sorted ? '✓' : '✗'} board ordered by points, then recorded time`, `${integrity ? '✓' : '✗'} totals are consistent (world scores add up; never below solved × points)`, `${errors === 0 ? '✓' : '✗'} zero failed requests`,
   `top 3: ${rows.slice(0, 3).map((r) => `${r.squad} ${r.total}`).join(' | ')}`];
 console.log(out.join('\n')); fs.mkdirSync(path.join(root, 'test-artifacts'), { recursive: true }); fs.writeFileSync(path.join(root, 'test-artifacts/sim.txt'), out.join('\n'));
 api?.kill(); process.exit(out.some((l) => l.startsWith('✗')) ? 1 : 0);

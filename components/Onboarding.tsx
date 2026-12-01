@@ -11,7 +11,7 @@ import { Avatar, Backdrop, Logo, Portal, SquadPhoto, WorldArt } from './Art';
 type Act = (fn: string, args?: Record<string, unknown>) => Promise<any>;
 const ERR: Record<string, string> = {
   bad_name: 'Enter a name between 2 and 24 characters.', emp_required: 'Your employee ID is required for this event.', event_full: 'Registration is full. Please see the host.',
-  bad_code: 'No squad found with that code.', squad_full: 'That squad is already full.', role_taken: 'A teammate just claimed that role. Pick another.',
+  no_event: 'There is no live event yet. Ask the host to create one.', bad_code: 'No squad found with that code.', squad_full: 'That squad is already full.', role_taken: 'A teammate just claimed that role. Pick another.',
   bad_pin: 'That PIN does not match anyone in this squad.', locked_out: 'Too many attempts. Wait a minute and try again.', squads_full: 'No more squads can be created. Join an existing one.',
   locked: 'Squads are locked once the event starts.', not_captain: 'Only the captain can do that.', captain_locked: 'The captain role is locked during the event.',
   bad_image: 'That file is not a supported photo.', too_large: 'That photo is too large. Try another.', captain_online: 'Your captain is still connected.',
@@ -43,10 +43,13 @@ export function Splash({ ev, onEnter, onRejoined }: { ev: Ev | null; onEnter: ()
         <p className="font-display text-dim tracking-[.3em] text-xs mt-3">THE ULTIMATE BRAIN RACE</p>
       </div>
       <div className="p-6 pb-8 space-y-3 relative">
-        {!rejoin ? (<>
+        {ev && ev.active === false ? (<div className="card p-4 text-center space-y-3 a-rise">
+          <p className="font-display font-bold text-lg">NO LIVE EVENT RIGHT NOW</p><p className="text-dim text-sm">The arena opens as soon as the host creates an event. This page refreshes by itself.</p>
+          <a className="btn-gold w-full" href="/host/">Host: create an event</a></div>)
+        : !rejoin ? (<>
           <button className="btn-primary w-full text-lg" onClick={() => { sfx.go(); onEnter(); }}>Enter the Arena</button>
           <button className="w-full text-dim text-sm underline underline-offset-4 py-2" onClick={() => setRejoin(true)}>Rejoin existing session</button>
-          {ev?.venue ? <p className="text-center text-xs text-dim">{[ev.date, ev.venue].filter(Boolean).join(' · ')}</p> : null}
+          <p className="text-center text-xs text-dim">{[ev?.name !== 'HEXAVERSE' ? ev?.name : '', ev?.date, ev?.venue].filter(Boolean).join(' · ')} <a href="/host/" className="underline ml-1">Host</a></p>
         </>) : (
           <div className="card p-4 space-y-3 a-rise">
             <p className="label">Rejoin your squad</p>
@@ -136,7 +139,7 @@ export function Lobby({ state, act, token, onNext }: { state: State; act: Act; t
   useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 220, color: { dark: '#0A0D18', light: '#ffffff' } }).then(setQr).catch(() => {}); }, [link]);
   const run = async (fn: string, args = {}) => { setErr(''); try { const r = await act(fn, args); if (r.error) { setErr(errText(r.error)); sfx.bad(); } else sfx.ok(); return r; } catch { setErr('Connection problem. Try again.'); } };
   const share = async () => {
-    try { if (navigator.share) await navigator.share({ title: 'Join my HEXAGLITCH squad', text: `Join ${sq.name} — code ${sq.code}`, url: link }); else { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800); } } catch {}
+    try { if (navigator.share) await navigator.share({ title: 'Join my HEXAVERSE squad', text: `Join ${sq.name} — code ${sq.code}`, url: link }); else { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800); } } catch {}
   };
   const lobbyOpen = state.ev.phase === 'LOBBY';
   return (
@@ -263,7 +266,7 @@ export function PassScreen({ state, token, onDone }: { state: State; token: stri
     })();
     return () => { live = false; };
   }, [token, sq.id, sq.pv, sq.name, sq.num, sq.emblem, me.name, me.role, me.id, state.ev.name, state.ev.date, state.ev.venue]);
-  const file = `HEXAGLITCH-pass-${me.name.replace(/\W+/g, '-')}`;
+  const file = `HEXAVERSE-pass-${me.name.replace(/\W+/g, '-')}`;
   return (
     <div className="screen"><Backdrop tint="#FBBF24" />
       <div className="flex-1 overflow-y-auto p-5 flex flex-col items-center gap-3">
@@ -310,7 +313,7 @@ export function Arena({ state, token, go }: { state: State; token: string; go: (
         <div><p className="label mb-2">Five worlds await</p>
           <div className="flex justify-between">{[1, 2, 3, 4, 5].map((w) => (<div key={w} className="text-center a-float" style={{ animationDelay: `${w * 0.5}s` }}><WorldArt w={w} size={62} locked /><p className="font-display text-xs text-dim">? ? ?</p></div>))}</div>
         </div>
-        <p className="text-center text-dim text-sm pb-2">Stay on this screen. The glitch begins when the host starts the event.</p>
+        <p className="text-center text-dim text-sm pb-2">Stay on this screen. The portal opens when the host starts the event.</p>
       </div>
     </div>
   );

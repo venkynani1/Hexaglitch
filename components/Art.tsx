@@ -1,5 +1,5 @@
 'use client';
-// Original HEXAGLITCH artwork, drawn as lightweight layered SVG (no 3D, no bitmap downloads).
+// Original HEXAVERSE artwork, drawn as lightweight layered SVG (no 3D, no bitmap downloads).
 import { useEffect, useState } from 'react';
 import { fetchPhoto } from '@/lib/api';
 import { WORLDS } from '@/lib/game';
@@ -11,7 +11,7 @@ export function Logo({ size = 44, tagline = false }: { size?: number; tagline?: 
         <span className="text-white">HE</span>
         <span className="a-glitch" style={{ color: '#22D3EE', textShadow: '3px 0 #A855F7, -2px 0 #F43F7A' }}>X</span>
         <span className="text-white">A</span>
-        <span style={{ background: 'linear-gradient(90deg,#22D3EE,#A855F7)', WebkitBackgroundClip: 'text', color: 'transparent' }}>GLITCH</span>
+        <span style={{ background: 'linear-gradient(90deg,#22D3EE,#A855F7)', WebkitBackgroundClip: 'text', color: 'transparent' }}>VERSE</span>
       </div>
       {tagline && <div className="font-display mt-2 text-[13px] tracking-[.42em] text-cyan">UNLOCK. DECODE. DOMINATE.</div>}
     </div>
@@ -145,7 +145,7 @@ export function Stars({ n, size = 18 }: { n: number; size?: number }) {
   return <span aria-label={`${n} of 3 stars`}>{[0, 1, 2].map((i) => <span key={i} style={{ fontSize: size, color: i < n ? '#FBBF24' : '#2b3352', textShadow: i < n ? '0 0 10px #FBBF2499' : 'none' }}>★</span>)}</span>;
 }
 
-// Illusions and counting figures for Glitch District / visual locks.
+// Illusions and counting figures for Paradox District / visual locks.
 export function Figure({ name }: { name: string }) {
   const s = { stroke: '#E8ECF8', strokeWidth: 2.5, fill: 'none' } as const;
   if (name === 'muller') return (

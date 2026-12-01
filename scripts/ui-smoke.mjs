@@ -81,7 +81,9 @@ try {
   await click(cap, 'Enter waiting arena'); await waitText(cap, 'Five worlds await'); await sleep(1200); await shot(cap, 'waiting-arena');
   // ── host + projector ──
   const hp = await (await browser.createBrowserContext()).newPage(); hp.label = 'host'; await hp.setViewport({ width: 1366, height: 900 }); hp.on('pageerror', (e) => errors.push('host: ' + e.message));
-  await hp.goto(WEB + '/host/', { waitUntil: 'networkidle0' }); await hp.type('input[type=password]', HOST); await click(hp, 'Open dashboard'); await waitText(hp, 'START EVENT'); await sleep(800); await shot(hp, 'host-before');
+  await hp.goto(WEB + '/host/', { waitUntil: 'networkidle0' }); await hp.type('input[type=password]', HOST); await click(hp, 'Open dashboard'); await waitText(hp, 'CREATE EVENT'); await sleep(1200); await shot(hp, 'host-events');
+  check('host lands on events: create event + live event + earlier events', await has(hp, 'Earlier events') && await has(hp, 'Live now'));
+  await click(hp, 'Open dashboard'); await waitText(hp, 'START EVENT'); await sleep(800); await shot(hp, 'host-before');
   check('host dashboard: counts, QR, bank health, START', await has(hp, 'Participants') && await has(hp, 'Question-bank health ✓') && await has(hp, 'System healthy'));
   const dp = await (await browser.createBrowserContext()).newPage(); dp.label = 'display'; await dp.setViewport({ width: 1600, height: 900 }); dp.on('pageerror', (e) => errors.push('display: ' + e.message));
   await dp.goto(`${WEB}/display/?k=${st.config.display_key}`, { waitUntil: 'networkidle0' }); await waitText(dp, 'SCAN TO JOIN'); await sleep(2500); await shot(dp, 'display-registration');
@@ -89,7 +91,7 @@ try {
   await host('broadcast', { msg: 'Doors close in two minutes!' }); await sleep(4200); check('host broadcast reaches players', await has(cap, 'Doors close in two minutes'));
   // ── start ──
   await click(hp, 'START EVENT'); await sleep(300); await click(hp, 'Confirm');
-  check('synchronised countdown on phone', await waitText(cap, 'PORTAL OPENING', 8000) || await has(cap, 'GLITCH HAS BEGUN')); await sleep(5500); await shot(cap, 'countdown'); await shot(dp, 'display-countdown');
+  check('synchronised countdown on phone', await waitText(cap, 'PORTAL OPENING', 8000) || await has(cap, 'ENTER THE HEXAVERSE')); await sleep(5500); await shot(cap, 'countdown'); await shot(dp, 'display-countdown');
   check('adventure map unlocks world 1', await waitText(cap, 'World 01 unlocked', 12000)); await sleep(3000); await shot(cap, 'map-world1'); await shot(dp, 'display-world-intro');
   // ── world 1 ──
   check('Semantic City starts by itself', await waitText(cap, 'Secret word #1', 12000)); await shot(cap, 'semantic-empty');
@@ -98,6 +100,7 @@ try {
   await guess(mates[0], 'building'); await sleep(2800); await shot(cap, 'semantic-guesses'); await shot(mates[0], 'semantic-teammate');
   check('colour-coded guess history with ranks', await has(cap, 'Best guess') && await has(cap, '#'));
   check('teammate idea appears for the captain', await has(cap, 'building'));
+  check('closeness points on offer are shown', await has(cap, 'banks'));
   await guess(cap, ans(1, 0)); await sleep(300); await shot(cap, 'word-decoded');
   check('correct word scores 100 and loads word #2', await waitText(cap, 'Secret word #2', 5000) && await has(cap, '100'));
   await sleep(2500); check('teammates advance to word #2 too', await has(mates[1], 'Secret word #2'));
@@ -109,9 +112,12 @@ try {
   // ── world 2 ──
   const next = async (label, ms = 14000) => { await host('skip'); return waitText(cap, label, ms); };
   check('automatic travel to Password Prison', await next('World 02 unlocked')); await sleep(2600); await shot(cap, 'map-world2');
-  await waitText(cap, 'Password #1', 12000); await type(cap, 'footer input', 'Glit'); await sleep(300); await shot(cap, 'password-partial');
+  await waitText(cap, 'Password #1', 12000); await type(cap, 'footer input', 'Pyth'); await sleep(300); await shot(cap, 'password-partial');
   check('rules reveal progressively (red/green cards)', await has(cap, 'more rule'));
-  await type(cap, 'footer input', ans(2, 0)); await sleep(400); await shot(cap, 'password-all-green'); await click(cap, 'Crack');
+  await type(cap, 'footer input', ans(2, 0)); await sleep(400); await shot(cap, 'password-all-green'); await shot(mates[0], 'password-teammate');
+  check('password rules are split: captain cannot read every rule', await has(cap, 'teammate holds this rule') && await has(cap, 'only you can read this'));
+  check('a teammate can read a rule the captain cannot', await has(mates[0], 'only you can read this') || await has(mates[1], 'only you can read this'));
+  await click(cap, 'Crack');
   check('PASSWORD CRACKED → next puzzle', await waitText(cap, 'Password #2', 5000)); await shot(cap, 'password-cracked');
   // ── world 3 ──
   check('Connection Island opens', await next('World 03 unlocked')); await waitText(cap, 'FIND THE CONNECTION', 12000); await shot(cap, 'connection-link');
@@ -123,7 +129,7 @@ try {
   check('split clues: four phones, four different clues', new Set(clueTexts.filter(Boolean)).size === 4);
   await type(cap, 'footer input', 'keyboard'); await click(cap, 'Submit'); await waitText(cap, 'SORT THE GROUPS', 5000); await shot(cap, 'connection-groups');
   // ── world 4 ──
-  check('Glitch District opens', await next('World 04 unlocked')); await waitText(cap, 'TRICK QUESTION', 12000); await shot(cap, 'glitch-trick');
+  check('Paradox District opens', await next('World 04 unlocked')); await waitText(cap, 'TRICK QUESTION', 12000); await shot(cap, 'glitch-trick');
   const raw = (w, seq) => bank.find((x) => x.world === w && x.seq === seq);
   for (let seq = 0; seq < 8; seq++) {  // general and tech challenges alternate
     const c = raw(4, seq);
@@ -149,6 +155,10 @@ try {
   await tap(cap, 'Download PNG'); await sleep(3000); await waitText(cap, 'championship poster', 10000); await tap(cap, 'championship poster'); await sleep(3500);
   let f2 = []; for (let i = 0; i < 40; i++) { f2 = fs.readdirSync(dl); if (f2.some((f) => f.endsWith('achievement.png')) && f2.some((f) => f.endsWith('poster.png'))) break; await sleep(300); }
   check('achievement card and championship poster download', f2.some((f) => f.includes('achievement')) && f2.some((f) => f.includes('poster')));
+  await click(cap, 'Back to results'); await click(cap, 'Share on LinkedIn'); await sleep(600); await shot(cap, 'linkedin');
+  const post = await cap.evaluate(() => document.querySelector('textarea')?.value || '');
+  check('LinkedIn post is tailored (event, squad result, role) and keeps the template tags', /NEXUS 2026/.test(post) && /CHAMPIONS out of 1 squads/.test(post) && /squad captain/.test(post) && /#NEXUS2026/.test(post) && /@Vinod Chandran/.test(post));
+  await click(cap, 'Back to results');
   // ── session recovery ──
   const pin = (await rpc('hx_state', { p_token: await cap.evaluate(() => localStorage.getItem('hx_token')) })).me.pin;
   const lost = await phone('recovered'); await lost.goto(WEB, { waitUntil: 'networkidle0' }); await click(lost, 'Rejoin existing session'); await shot(lost, 'rejoin');

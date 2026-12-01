@@ -18,6 +18,8 @@ export function checkRule(r: Rule, pw: string): boolean {
     case 'digit': return /[0-9]/.test(pw);
     case 'special': return SPECIAL.test(pw);
     case 'nospace': return !pw.includes(' ');
+    case 'lenmod': return len % n === 0;
+    case 'noletter': return !lo.includes((r.s ?? '').toLowerCase());
     case 'include': return lo.includes((r.s ?? '').toLowerCase());
     case 'any': return (r.list ?? []).some((x) => lo.includes(x.toLowerCase()));
     case 'digitsum': return (pw.match(/[0-9]/g) ?? []).reduce((a, d) => a + Number(d), 0) === n;

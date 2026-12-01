@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc, store } from './api';
 
-export type Ev = { phase: string; paused: boolean; started: number; play: number | null; ends: number | null; paused_at: number | null; lb: boolean;
+export type Ev = { phase: string; paused: boolean; started: number; play: number | null; ends: number | null; paused_at: number | null; lb: boolean; active?: boolean;
   ann: string | null; ann_at: number | null; reveal_at: number | null; name: string; date: string; venue: string; size: number; emp: boolean;
   durations: Record<string, number>; points: Record<string, number>; intro: number; players: number; squads: number; now: number; v: number };
 export type Member = { id: string; name: string; role: string | null; avatar: string; on: boolean };
 export type Entry = { place: number; rank: number; squad: number; num: number; name: string; total: number; rec: number; emblem: number; pv: number; members: string[]; badges: string[] };
 export type Challenge = { seq: number; kind: string; lock?: string | null; max: number; att: number; title?: string; stem?: string; items?: string[]; options?: any[]; big?: boolean;
-  mode?: string; tokens?: string[]; visual?: any; rules?: any[]; groups?: number; split?: boolean; clues?: { mine: { i: number; t: string }[]; total: number } | null;
+  mode?: string; tokens?: string[]; visual?: any; rules?: any[]; mine?: number[]; full?: number; partial?: number; groups?: number; split?: boolean; clues?: { mine: { i: number; t: string }[]; total: number } | null;
   guesses?: { w: string; r: number }[]; n?: number; hint?: { cat?: string; first?: string; len?: number }; last?: { w: string; r: number } | null; st?: string };
 export type World = { w: number; score: number; solved: number; skipped: number; failed: number; streak: number; seq: number; bank: number; exhausted?: boolean;
   sug: { n: string; t: string }[]; ch?: Challenge; locks?: Challenge[]; vault?: number; vaults?: number };
@@ -23,7 +23,7 @@ export const WORLDS: Record<number, { name: string; short: string; c: string; c2
   1: { name: 'SEMANTIC CITY', short: 'SEMANTIC', c: '#22D3EE', c2: '#0E7490', tag: 'Hunt the secret word by meaning.', unit: 'words decoded', stars: [1, 2, 4] },
   2: { name: 'PASSWORD PRISON', short: 'PASSWORD', c: '#A855F7', c2: '#6B21A8', tag: 'Every rule you satisfy unlocks another.', unit: 'passwords cracked', stars: [1, 3, 5] },
   3: { name: 'CONNECTION ISLAND', short: 'CONNECTION', c: '#C8D645', c2: '#6B7A12', tag: 'Find the hidden link.', unit: 'links found', stars: [4, 8, 14] },
-  4: { name: 'GLITCH DISTRICT', short: 'GLITCH', c: '#F43F7A', c2: '#9D174D', tag: 'Nothing here is what it seems.', unit: 'glitches beaten', stars: [5, 10, 18] },
+  4: { name: 'PARADOX DISTRICT', short: 'PARADOX', c: '#F43F7A', c2: '#9D174D', tag: 'Nothing here is what it seems.', unit: 'paradoxes solved', stars: [5, 10, 18] },
   5: { name: 'THE FINAL VAULT', short: 'VAULT', c: '#34D399', c2: '#047857', tag: 'Five locks. Crack them all.', unit: 'locks cracked', stars: [3, 6, 10] },
 };
 export const ROLES: Record<string, { name: string; icon: string; blurb: string }> = {

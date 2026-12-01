@@ -254,7 +254,7 @@ const gg = ch(3, gSeq).sec.groups;
 ok('group puzzle: wrong split rejected', (await submit(squads[8].cap, 3, gSeq, { groups: [[...gg[0].slice(1), gg[1][0]], [gg[0][0], ...gg[1].slice(1)]] })).status === 'wrong');
 ok('group puzzle: correct split accepted in any order', (await submit(squads[8].cap, 3, gSeq, { groups: [[...gg[1]].reverse(), gg[0]] })).status === 'correct');
 
-// ── 14. Glitch District: whole bank answerable in sequence ──
+// ── 14. Paradox District: whole bank answerable in sequence ──
 await warp(500); await call('hx_public'); await warp(9);
 let allOk = true;
 const w4 = bank.filter((c) => c.world === 4);
@@ -263,7 +263,7 @@ for (const c of w4) {
   if (r.status === 'slow') { await sleep(260); r = await call('hx_submit', { p_token: squads[0].cap, p_world: 4, p_seq: c.seq, p_answer: answerFor(c) }); }
   if (r.status !== 'correct') { allOk = false; console.log('w4', c.seq, r.status); }
 }
-ok(`all ${w4.length} Glitch District challenges accept their verified answer`, allOk);
+ok(`all ${w4.length} Paradox District challenges accept their verified answer`, allOk);
 r = await call('hx_state', { p_token: squads[0].cap });
 ok('bank exhaustion handled gracefully', r.world.exhausted === true && r.world.score === w4.length * 25);
 ok('rate limit: instant resubmission is throttled', (await call('hx_submit', { p_token: squads[9].cap, p_world: 4, p_seq: 0, p_answer: { text: 'x' } }), (await call('hx_submit', { p_token: squads[9].cap, p_world: 4, p_seq: 0, p_answer: { text: 'y' } })).status === 'slow'));
@@ -325,11 +325,61 @@ ok('reset returns to lobby and keeps squads', hs.ev.phase === 'LOBBY' && hs.squa
 hs = await host('practice');
 ok('practice mode starts', hs.ev.phase === 'PRACTICE');
 await warp(4);
-r = await submit(squads[0].cap, 0, 0, { text: 'glitch' });
+r = await submit(squads[0].cap, 0, 0, { text: 'hexa' });
 ok('practice answers work but score nothing', r.status === 'correct' && r.state.world.score === 0);
 await warp(130);
 hs = await host();
 ok('practice ends back in the lobby with nothing carried over', hs.ev.phase === 'LOBBY' && (await q1('select count(*)::int n from hx_progress')).n === 0);
+
+// ── 18. Closeness scoring in Semantic City ──
+await host('start'); await warp(11); await call('hx_public'); await warp(9);
+const sA = squads[12], sB = squads[13], sC = squads[14];
+for (const q of [sA, sB, sC]) await call('hx_state', { p_token: q.cap });
+const near = (await db.query('select word, rnk from hx_sem_ranks where sem = 0 and rnk in (5, 50, 500, 2500) order by rnk')).rows;
+r = await submit(sA.cap, 1, 0, { text: near[1].word });
+ok('state shows partial points on offer for the closest guess', r.state.world.ch.partial === 30 && r.state.world.ch.full === 100, JSON.stringify([r.state.world.ch.partial, r.state.world.ch.full]));
+r = await call('hx_skip', { p_token: sA.cap, p_world: 1, p_seq: 0 });
+ok('skip before 10 guesses banks nothing (no farming)', r.state.world.score === 0);
+const filler = (await db.query('select word from hx_sem_ranks where sem = 1 and rnk between 1500 and 1509 order by rnk')).rows.map((x) => x.word);
+for (const wd of filler) await submit(sA.cap, 1, 1, { text: wd });
+const top10 = (await q1('select word from hx_sem_ranks where sem = 1 and rnk = 7')).word;
+await submit(sA.cap, 1, 1, { text: top10 });
+r = await call('hx_skip', { p_token: sA.cap, p_world: 1, p_seq: 1 });
+ok('skip after 10+ guesses banks the tier for the closest guess (top 10 → 60)', r.state.world.score === 60 && r.state.world.seq === 2, String(r.state.world.score));
+await submit(sB.cap, 1, 0, { text: near[2].word });
+await submit(sC.cap, 1, 0, { text: near[3].word });
+await db.query("update hx_event set phase_ends = now() - interval '1 second'"); await call('hx_public');
+const sc = async (q) => (await q1('select score, rec_ms from hx_progress where squad_id = $1 and world = 1', [q.id]));
+ok('word in play at the bell banks its tier (top 1000 → 10)', (await sc(sB)).score === 10 && (await sc(sB)).rec_ms > 0, JSON.stringify(await sc(sB)));
+ok('a far guess (beyond 1000) banks nothing', (await sc(sC)).score === 0);
+ok('partial credit keeps totals equal to recorded results', (await q1('select (select coalesce(sum(points),0)::int from hx_results where world = 1) a, (select sum(score)::int from hx_progress where world = 1) b')).a === (await q1('select sum(score)::int b from hx_progress where world = 1')).b);
+
+// ── 19. Password Prison: rule wording is dealt across the squad ──
+await warp(9);
+await Promise.all(squads[15].toks.map((t) => call('hx_state', { p_token: t })));  // everyone checks in
+const pv = await Promise.all(squads[15].toks.map((t) => call('hx_state', { p_token: t })));
+const nRules = pv[0].world.ch.rules.length; const held = pv.map((v) => v.world.ch.mine);
+ok('every hidden rule is held by exactly one of four phones', held.flat().sort((a, b) => a - b).join() === Array.from({ length: nRules - 1 }, (_, i) => i).join(), JSON.stringify(held));
+ok('no phone holds every rule when four are connected', held.every((h) => h.length < nRules - 1));
+await db.query("update hx_players set last_seen = now() - interval '90 seconds' where token = any($1::uuid[])", [squads[15].toks.slice(1)]);
+ok('a lone connected player holds all rules', (await call('hx_state', { p_token: squads[15].cap })).world.ch.mine.length === nRules - 1);
+
+// ── 20. Events: create, archive, delete ──
+let evs = await host('events');
+ok('events list shows the live event', evs.active === true && evs.current.players > 0);
+evs = await host('end_event');
+ok('ending an event archives it and clears the arena', evs.active === false && evs.archive.length === 1 && evs.archive[0].squads >= 40 && evs.current.players === 0);
+ok('registration is closed with no live event', (await call('hx_register', { p_name: 'Too Early' })).error === 'no_event');
+ok('create event needs a name', (await host('create_event', { event_name: ' ' })).error === 'bad_name');
+evs = await host('create_event', { event_name: 'NEXUS 2026', event_date: '5 Dec 2026', venue: 'Siruseri' });
+ok('create event opens a fresh lobby with its details', evs.active && evs.current.name === 'NEXUS 2026' && evs.current.phase === 'LOBBY' && evs.current.players === 0);
+ok('registration works for the new event', !!(await call('hx_register', { p_name: 'New Player' })).token);
+const arch = await host('event_results', { id: evs.archive[0].id });
+ok('archived results can be reopened', arch.rows.length >= 40 && arch.name === 'HEXAVERSE');
+evs = await host('create_event', { event_name: 'Second Event' });
+ok('creating another event archives the running one', evs.archive.length === 2 && evs.current.name === 'Second Event');
+evs = await host('delete_event', { id: evs.archive[0].id });
+ok('an archived event can be deleted', evs.archive.length === 1);
 
 console.log(results.join('\n'));
 console.log(`\n${pass} passed, ${fail} failed`);

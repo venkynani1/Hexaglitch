@@ -24,7 +24,7 @@ const worlds: Record<number, Item[]> = {
   2: passwords.map((p) => pw(p)),
   3: connections,
   4: glitch,
-  5: [0, 1, 2, 3, 4, 5].flatMap((v) => [
+  5: [0, 1, 2, 3, 4, 5, 6, 7].flatMap((v) => [
     sem(secrets.find((s) => s.sem === 100 + v)!, 'semantic'),
     pw(vaultPasswords[v], 'password'),
     { ...vaultLogic[v], lock: 'logic' },
@@ -33,7 +33,7 @@ const worlds: Record<number, Item[]> = {
   ]),
 };
 
-const MIN: Record<number, number> = { 1: 30, 2: 20, 3: 40, 4: 60, 5: 30 };
+const MIN: Record<number, number> = { 1: 40, 2: 28, 3: 60, 4: 80, 5: 40 };
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const semDir = path.join(root, 'data/semantic');
 
@@ -56,7 +56,7 @@ for (const [w, items] of Object.entries(worlds)) {
     } else if (it.kind === 'password') {
       const rules = it.pub.rules as Rule[];
       const sol = it.sec.solution as string;
-      if (rules.length < 3 || rules.length > 8) err(`${id}: ${rules.length} rules`);
+      if (rules.length < 3 || rules.length > 9) err(`${id}: ${rules.length} rules`);
       rules.forEach((r, i) => { if (!checkRule(r, sol)) err(`${id}: solution "${sol}" breaks rule ${i + 1} (${r.text})`); });
       if (!checkAll(rules, sol)) err(`${id}: solution rejected`);
       if (checkAll(rules, 'password')) err(`${id}: trivially satisfied`);
@@ -83,7 +83,7 @@ for (const [w, items] of Object.entries(worlds)) {
     } else err(`${id}: unknown kind`);
   });
 }
-for (let v = 0; v < 6; v++) {
+for (let v = 0; v < 8; v++) {
   const locks = worlds[5].slice(v * 5, v * 5 + 5).map((l) => l.lock);
   if (new Set(locks).size !== 5) err(`vault ${v + 1}: locks must be five different types`);
 }

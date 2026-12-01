@@ -51,7 +51,7 @@ export default function Display() {
   } else if (phase === 'COUNTDOWN') {
     const n = Math.ceil(left / 1000);
     body = (<div className="h-full grid place-items-center text-center"><div><div className="relative grid place-items-center"><Portal size={520} /><div key={n} className="absolute font-display font-bold text-[22vw] leading-none a-pop" style={{ textShadow: '0 0 6vw #22D3EE' }}>{n > 0 ? n : ''}</div></div>
-      <h1 className="font-display font-bold text-[6vw] a-glitch">THE GLITCH HAS BEGUN.</h1></div></div>);
+      <h1 className="font-display font-bold text-[6vw] a-glitch">ENTER THE HEXAVERSE.</h1></div></div>);
   } else if (w && th && intro) {
     body = (<div className="h-full grid grid-cols-2 items-center p-[4vw]" style={{ ['--w' as any]: th.c }}>
       <div className="grid place-items-center a-float"><WorldArt w={w} size={680} /></div>

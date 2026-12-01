@@ -1,9 +1,9 @@
--- HEXAGLITCH schema. All tables are locked behind RLS with no policies:
+-- HEXAVERSE schema. All tables are locked behind RLS with no policies:
 -- browsers can only reach the game through the hx_* functions in 0002_engine.sql.
 
 create table if not exists hx_config (
   id int primary key default 1 check (id = 1),
-  event_name text not null default 'HEXAGLITCH',
+  event_name text not null default 'HEXAVERSE',
   event_date text not null default '',
   venue text not null default '',
   squad_size int not null default 4 check (squad_size in (3, 4)),
@@ -17,8 +17,10 @@ create table if not exists hx_config (
   results_secs int not null default 25,
   display_photos boolean not null default true,
   max_players int not null default 400,
-  retention_days int not null default 7
+  retention_days int not null default 7,
+  active boolean not null default false
 );
+alter table hx_config add column if not exists active boolean not null default false;
 
 create table if not exists hx_event (
   id int primary key default 1 check (id = 1),
@@ -160,6 +162,19 @@ create table if not exists hx_rank_snap (
   rnk int not null,
   primary key (world, squad_id)
 );
+
+create table if not exists hx_archive (
+  id serial primary key,
+  name text not null,
+  event_date text not null default '',
+  venue text not null default '',
+  players int not null default 0,
+  squads int not null default 0,
+  ended_at timestamptz not null default now(),
+  results jsonb not null default '{}'
+);
+alter table hx_archive enable row level security;
+alter table hx_event add column if not exists final_cache jsonb;
 
 insert into hx_config (id) values (1) on conflict do nothing;
 insert into hx_event (id) values (1) on conflict do nothing;

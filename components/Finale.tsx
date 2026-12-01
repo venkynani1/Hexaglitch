@@ -4,6 +4,7 @@ import { fetchPhoto } from '@/lib/api';
 import { BADGES, ROLES, WORLDS, fmtRec, ordinal, stars, useServerNow, type Entry, type State } from '@/lib/game';
 import { downloadPdf, downloadPng, renderAchievement, renderPoster } from '@/lib/cards';
 import { sfx } from '@/lib/sfx';
+import { linkedinPost } from '@/lib/linkedin';
 import { Backdrop, Logo, Portal, SquadPhoto, Stars } from './Art';
 import { StatsPanel, WorldMap } from './Map';
 
@@ -16,7 +17,7 @@ export function Countdown({ state, offset }: { state: State; offset: number }) {
     <div className="screen items-center justify-center text-center"><Backdrop tint="#A855F7" />
       <div className="relative grid place-items-center"><Portal size={320} />
         <div key={n} className="absolute font-display font-bold text-white a-pop" style={{ fontSize: n > 3 ? 110 : 150, textShadow: '0 0 40px #22D3EE' }}>{n > 0 ? n : ''}</div></div>
-      <h1 className="text-3xl font-bold mt-4 px-6 a-glitch">{n <= 3 ? 'THE GLITCH HAS BEGUN.' : 'PORTAL OPENING'}</h1>
+      <h1 className="text-3xl font-bold mt-4 px-6 a-glitch">{n <= 3 ? 'ENTER THE HEXAVERSE.' : 'PORTAL OPENING'}</h1>
       <p className="text-dim mt-2">Stay close to your squad. Five worlds. One champion.</p>
     </div>
   );
@@ -85,7 +86,7 @@ export function Board({ rows, mine, big = false }: { rows: Entry[]; mine?: numbe
       </div>))}</div>
   );
 }
-export function Reveal({ state, token, onCard }: { state: State; token: string; onCard: () => void }) {
+export function Reveal({ state, token, onCard, onShare }: { state: State; token: string; onCard: () => void; onShare: () => void }) {
   const f = state.final!; const [tab, setTab] = useState<'board' | 'stats'>('board'); const n = f.podium.length; const last = useRef(-1);
   useEffect(() => { if (n !== last.current) { if (last.current >= 0 && n > 0) sfx.big(); last.current = n; } }, [n]);
   const newest = [...f.podium].sort((a, b) => a.place - b.place)[0];
@@ -94,7 +95,7 @@ export function Reveal({ state, token, onCard }: { state: State; token: string; 
       <div className="flex-1 flex flex-col justify-center p-5 gap-4 text-center">
         <Logo size={26} /><p className="label a-pulse">Grand championship reveal</p>
         {newest ? <PodiumCard key={newest.squad} e={newest} auth={token} /> : <div className="py-10"><div className="font-display font-bold text-7xl a-pulse">?</div><p className="text-dim mt-4">Third place is about to be revealed…</p></div>}
-        {newest && newest.place > 1 && <p className="text-dim a-pulse">{newest.place === 3 ? 'Second place coming up…' : 'And the HEXAGLITCH champions are…'}</p>}
+        {newest && newest.place > 1 && <p className="text-dim a-pulse">{newest.place === 3 ? 'Second place coming up…' : 'And the HEXAVERSE champions are…'}</p>}
       </div></div>);
   const me = state.mine;
   return (
@@ -108,7 +109,8 @@ export function Reveal({ state, token, onCard }: { state: State; token: string; 
         </div>
       </div>
       {tab === 'board' ? <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-2"><Board rows={f.board} mine={state.squad?.id} /></div> : <StatsPanel state={state} />}
-      <div className="p-4 pt-2"><button className="btn-gold w-full text-lg" onClick={onCard}>Get my achievement card</button></div>
+      <div className="p-4 pt-2 flex gap-2"><button className="btn-gold flex-1 !px-2" onClick={onCard}>Get my achievement card</button>
+        <button className="btn flex-1 !px-2 text-white" style={{ background: '#0A66C2', boxShadow: '0 4px 0 #064a8c' }} onClick={onShare}>Share on LinkedIn</button></div>
     </div>
   );
 }
@@ -130,7 +132,7 @@ export function AchievementScreen({ state, token, onBack }: { state: State; toke
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, sq.id, sq.pv, mine.rank, mine.total]);
-  const file = `HEXAGLITCH-${me.name.replace(/\W+/g, '-')}`;
+  const file = `HEXAVERSE-${me.name.replace(/\W+/g, '-')}`;
   return (
     <div className="screen"><Backdrop tint="#FBBF24" />
       <div className="flex-1 overflow-y-auto p-5 flex flex-col items-center gap-3">
@@ -140,7 +142,27 @@ export function AchievementScreen({ state, token, onBack }: { state: State; toke
       <div className="p-5 pt-2 space-y-2">
         <div className="flex gap-2"><button className="btn-ghost flex-1" disabled={!url} onClick={() => card.current && downloadPng(card.current, `${file}-achievement.png`)}>Download PNG</button>
           <button className="btn-ghost flex-1" disabled={!url} onClick={() => card.current && downloadPdf(card.current, `${file}-achievement.pdf`)}>Download PDF</button></div>
-        {hasPoster && <button className="btn-gold w-full" onClick={() => poster.current && downloadPng(poster.current, `HEXAGLITCH-${sq.name.replace(/\W+/g, '-')}-poster.png`)}>🏆 Download championship poster</button>}
+        {hasPoster && <button className="btn-gold w-full" onClick={() => poster.current && downloadPng(poster.current, `HEXAVERSE-${sq.name.replace(/\W+/g, '-')}-poster.png`)}>🏆 Download championship poster</button>}
+        <button className="btn-primary w-full" onClick={onBack}>Back to results</button>
+      </div>
+    </div>
+  );
+}
+
+// ───────────── LinkedIn post, tailored per participant ─────────────
+export function LinkedInScreen({ state, onBack }: { state: State; onBack: () => void }) {
+  const [text, setText] = useState(() => linkedinPost(state)); const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); } catch { const t = document.querySelector('textarea'); t?.select(); document.execCommand('copy'); } setCopied(true); setTimeout(() => setCopied(false), 2500); };
+  const open = async () => { await copy(); window.open(`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}`, '_blank', 'noopener'); };
+  return (
+    <div className="screen"><Backdrop tint="#0A66C2" />
+      <div className="p-4 pb-2"><p className="label">Tell the world</p><h1 className="text-2xl font-bold">YOUR LINKEDIN POST</h1>
+        <p className="text-dim text-sm">Written for you from today’s results. Edit anything you like.</p></div>
+      <div className="flex-1 min-h-0 px-4"><textarea aria-label="LinkedIn post" value={text} onChange={(e) => setText(e.target.value)} className="w-full h-full rounded-2xl bg-[#0D1222] border border-line p-3 text-[15px] leading-relaxed outline-none focus:border-cyan resize-none" /></div>
+      <div className="p-4 pt-2 space-y-2">
+        <p className="text-xs text-gold">Tags do not survive copy-paste. In LinkedIn, delete each @name, type @ again and pick the person or page from the list. Add your achievement card as the photo.</p>
+        <div className="flex gap-2"><button className="btn-ghost flex-1" onClick={copy}>{copied ? 'Copied ✓' : 'Copy text'}</button>
+          <button className="btn flex-[1.4] text-white" style={{ background: '#0A66C2', boxShadow: '0 4px 0 #064a8c' }} onClick={open}>Open LinkedIn</button></div>
         <button className="btn-primary w-full" onClick={onBack}>Back to results</button>
       </div>
     </div>

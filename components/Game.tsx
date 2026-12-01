@@ -136,11 +136,12 @@ function Semantic(p: PProps) {
       <div className="flex flex-wrap gap-2 text-xs">
         {ch.hint?.cat ? <span className="chip !border-gold text-gold">Category: {ch.hint.cat}</span> : <span className="chip">Category hint after 12 guesses</span>}
         {!ch.hint?.first && <span className="chip">First letter after 25</span>}
+        <span className={`chip ${ch.partial ? '!border-win text-win' : ''}`}>{ch.partial ? `Closest guess banks ${ch.partial} pts` : 'Get close to bank points'}{ch.partial && (ch.n ?? 0) < 10 ? ' at the bell' : ''}</span>
       </div>
       {best ? (<><div><p className="label mb-1">Best guess</p><GuessRow g={best} hi /></div>
         {ch.last && ch.last.w !== best.w && <div><p className="label mb-1">Latest</p><GuessRow g={ch.last} /></div>}
         <div><p className="label mb-1">History · closest first</p><div className="space-y-1.5">{ch.guesses!.slice(1).map((g) => <GuessRow key={g.w} g={g} />)}</div></div></>)
-        : <div className="text-center text-dim py-6 px-4"><p className="text-4xl mb-2">🛰️</p>Guess any English word. You get its rank by meaning:<br /><b className="text-white">#1 is the secret word</b>, #2–10 is burning hot, #1000+ is cold.</div>}
+        : <div className="text-center text-dim py-6 px-4"><p className="text-4xl mb-2">🛰️</p>Guess any English word. You get its rank by meaning:<br /><b className="text-white">#1 is the secret word</b>, #2–10 is burning hot, #1000+ is cold.<br /><span className="text-win">Closeness pays: top 10 = 60%, top 100 = 30%, top 1000 = 10% of the points</span>, banked when time runs out or when you skip after 10 guesses.</div>}
     </div>
     <Entry p={p} value={v} setValue={setV} placeholder="Type a word" onSubmit={go} />
   </>);
@@ -149,10 +150,13 @@ function Semantic(p: PProps) {
 // ───────────── WORLD 02 — password rules ─────────────
 function Password(p: PProps) {
   const { ch } = p; const rules = (ch.rules ?? []) as Rule[]; const [pw, setPw] = useState(''); const [shown, setShown] = useState(1);
+  const sees = (i: number) => i === 0 || !ch.mine || ch.mine.includes(i - 1);
   const vis = visibleCount(rules, pw, shown);
   useEffect(() => { if (vis > shown) { setShown(vis); sfx.tap(); } }, [vis, shown]);
-  const status = rules.slice(0, vis).map((r, i) => ({ r, i, ok: checkRule(r, pw) }));
-  const all = vis === rules.length && checkAll(rules, pw); const okCount = status.filter((s) => s.ok).length;
+  // Shown: rules unlocked so far, plus every rule this phone holds (so teammates can read theirs out at once).
+  const holds = (i: number) => i > 0 && !!ch.mine && ch.mine.includes(i - 1);
+  const status = rules.map((r, i) => ({ r, i, ok: checkRule(r, pw) })).filter(({ i }) => i < vis || holds(i));
+  const all = checkAll(rules, pw); const okCount = status.filter((s) => s.ok).length;
   return (<>
     <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
       <div className="flex items-center justify-between"><p className="label">{ch.lock ? 'Password lock' : `Password #${p.n}`}</p><p className="label">Rules {okCount}/{rules.length}</p></div>
@@ -161,9 +165,11 @@ function Password(p: PProps) {
         {[...status].sort((a, b) => Number(a.ok) - Number(b.ok) || b.i - a.i).map(({ r, i, ok }) => (
           <div key={i} className={`rounded-xl border-2 p-3 flex gap-3 items-start a-rise ${ok ? 'border-win/70 bg-win/10' : 'border-danger bg-danger/10'}`}>
             <span className={`font-display font-bold shrink-0 ${ok ? 'text-win' : 'text-danger'}`} aria-hidden>{ok ? '✓' : '✕'}</span>
-            <div><p className="label !text-[10px]">Rule {i + 1}<span className="sr-only">{ok ? ' satisfied' : ' not satisfied'}</span></p><p className="font-semibold leading-snug">{r.text}</p></div></div>))}
-        {vis < rules.length && <p className="text-center text-dim text-sm">🔒 {rules.length - vis} more rule{rules.length - vis > 1 ? 's' : ''} hidden — satisfy the ones above to reveal</p>}
+            <div><p className="label !text-[10px]">Rule {i + 1}{i > 0 && sees(i) ? ' · only you can read this' : ''}<span className="sr-only">{ok ? ' satisfied' : ' not satisfied'}</span></p>
+              {sees(i) ? <p className="font-semibold leading-snug">{r.text}</p> : <p className="leading-snug text-dim italic">🔒 A teammate holds this rule. Ask them to read it out.</p>}</div></div>))}
+        {status.length < rules.length && <p className="text-center text-dim text-sm">🔒 {rules.length - status.length} more rule{rules.length - status.length > 1 ? 's' : ''} still locked — satisfy the ones above to reveal</p>}
       </div>
+      <p className="text-xs text-gold text-center">Each phone can read different rules. Read yours aloud — nobody can crack this alone.</p>
       <p className="text-xs text-dim text-center">Invent a silly puzzle string. Never type a real work or personal password.{!p.captain && ' This is your private scratchpad — call out what works to your captain.'}</p>
     </div>
     <footer className="p-3 pt-2 border-t border-line bg-night/90 space-y-2">

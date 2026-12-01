@@ -1,4 +1,4 @@
--- HEXAGLITCH game engine. Every rule that affects score, time or fairness lives here,
+-- HEXAVERSE game engine. Every rule that affects score, time or fairness lives here,
 -- inside Postgres, so no browser can change it. hx_*  = callable API, hxi_* = internal.
 -- Note: Supabase blocks DELETE/UPDATE without WHERE for API sessions (safeupdate), hence the explicit `where true`.
 
@@ -79,6 +79,8 @@ begin
     when 'digit' then return pw ~ '[0-9]';
     when 'special' then return pw ~ '[!@#$%^&*?_+=.~-]';
     when 'nospace' then return position(' ' in pw) = 0;
+    when 'lenmod' then return len % n = 0;
+    when 'noletter' then return position(lower(r->>'s') in lo) = 0;
     when 'include' then return position(lower(r->>'s') in lo) > 0;
     when 'any' then
       for s in select jsonb_array_elements_text(r->'list') loop
@@ -167,8 +169,16 @@ end $$;
 
 create or replace function hxi_close_world(w int, p_ms int) returns void
 language plpgsql security definer set search_path = public as $$
-declare best record;
+declare best record; r record;
 begin
+  if w in (1, 5) then
+    for r in select p.squad_id, c.seq from hx_progress p join hx_challenges c on c.world = w and c.kind = 'semantic'
+        and ((w = 1 and c.seq = p.cur_seq) or (w = 5 and c.seq between p.cur_seq and p.cur_seq + 4))
+      where p.world = w and not exists (select 1 from hx_results x where x.squad_id = p.squad_id and x.world = w and x.seq = c.seq)
+        and exists (select 1 from hx_guesses g where g.squad_id = p.squad_id and g.world = w and g.seq = c.seq) loop
+      perform hxi_resolve(r.squad_id, w, r.seq, 'partial');
+    end loop;
+  end if;
   insert into hx_world_log (world, duration_ms) values (w, p_ms)
     on conflict (world) do update set duration_ms = excluded.duration_ms, closed_at = now();
   select s.squad_id, s.rnk - b.rnk as gain into best
@@ -238,7 +248,7 @@ language sql stable security definer set search_path = public as $$
     'lb', (e.lb_visible and e.phase not in ('WORLD_5', 'RESULTS')),
     'ann', e.announcement, 'ann_at', hxi_ms(e.announcement_at), 'reveal_at', hxi_ms(e.reveal_at),
     'name', c.event_name, 'date', c.event_date, 'venue', c.venue, 'size', c.squad_size, 'emp', c.require_emp_id,
-    'durations', c.durations, 'points', c.points, 'intro', c.intro_secs, 'v', e.version,
+    'durations', c.durations, 'points', c.points, 'intro', c.intro_secs, 'v', e.version, 'active', c.active,
     'players', (select count(*) from hx_players), 'squads', (select count(*) from hx_squads),
     'now', hxi_ms(clock_timestamp()))
   from hx_event e, hx_config c where e.id = 1 and c.id = 1 $$;
@@ -299,14 +309,41 @@ begin
   return jsonb_build_object('mine', mine, 'total', jsonb_array_length(p_clues));
 end $$;
 
+-- Which of n items this player holds when they are dealt round-robin across connected teammates.
+create or replace function hxi_deal(n int, p_squad int, p_player uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare ids uuid[]; cnt int; mine jsonb := '[]'::jsonb; i int;
+begin
+  select array_agg(id order by hxi_role_ord(role), created_at) into ids from hx_players
+  where squad_id = p_squad and (last_seen > now() - interval '25 seconds' or id = p_player);
+  cnt := array_length(ids, 1);
+  for i in 0..n - 1 loop
+    if ids[(i % cnt) + 1] = p_player then mine := mine || to_jsonb(i); end if;
+  end loop;
+  return mine;
+end $$;
+
+-- Semantic partial credit: share of the full points by the squad's closest guess so far.
+create or replace function hxi_sem_partial(p_squad int, p_world int, p_seq int, p_full int) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce((select case when min(rnk) <= 10 then p_full * 60 / 100 when min(rnk) <= 100 then p_full * 30 / 100
+                               when min(rnk) <= 1000 then p_full * 10 / 100 else 0 end
+                   from hx_guesses where squad_id = p_squad and world = p_world and seq = p_seq), 0) $$;
+
 create or replace function hxi_challenge_json(ch hx_challenges, p_squad int, p_player uuid, p_att int) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare j jsonb; n int; g jsonb; hint jsonb := '{}'::jsonb;
+declare j jsonb; n int; g jsonb; hint jsonb := '{}'::jsonb; full_pts int;
 begin
   j := ch.pub || jsonb_build_object('seq', ch.seq, 'kind', ch.kind, 'lock', ch.lock, 'max', ch.max_attempts, 'att', p_att);
   if ch.sec ? 'clues' then j := j || jsonb_build_object('clues', hxi_clues(ch.sec->'clues', p_squad, p_player)); end if;
+  if ch.kind = 'password' then
+    -- Rule 1 is public; every other rule's wording is dealt to one connected teammate, so the squad must talk.
+    j := j || jsonb_build_object('mine', hxi_deal(jsonb_array_length(ch.pub->'rules') - 1, p_squad, p_player));
+  end if;
   if ch.kind = 'semantic' then
     select count(*) into n from hx_guesses where squad_id = p_squad and world = ch.world and seq = ch.seq;
+    select (points->>ch.world::text)::int into full_pts from hx_config where id = 1;
+    j := j || jsonb_build_object('full', full_pts, 'partial', hxi_sem_partial(p_squad, ch.world, ch.seq, full_pts));
     select coalesce(jsonb_agg(jsonb_build_object('w', word, 'r', rnk) order by rnk), '[]'::jsonb) into g from (
       select word, rnk from hx_guesses where squad_id = p_squad and world = ch.world and seq = ch.seq order by rnk limit 50) q;
     if n >= 12 then hint := hint || jsonb_build_object('cat', ch.sec->>'cat'); end if;
@@ -408,6 +445,7 @@ language plpgsql security definer set search_path = public as $$
 declare c hx_config; nm text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')); pl hx_players;
 begin
   select * into c from hx_config where id = 1;
+  if not c.active then return jsonb_build_object('error', 'no_event'); end if;
   if length(nm) < 2 or length(nm) > 24 then return jsonb_build_object('error', 'bad_name'); end if;
   if c.require_emp_id and length(btrim(coalesce(p_emp, ''))) < 2 then return jsonb_build_object('error', 'emp_required'); end if;
   if (select count(*) from hx_players) >= c.max_players then return jsonb_build_object('error', 'event_full'); end if;
@@ -632,7 +670,13 @@ begin
   select * into c from hx_config where id = 1;
   select * into ch from hx_challenges where world = p_world and seq = p_seq;
   ms := greatest((hxi_ms(now()) - hxi_ms(e.play_start))::int, 0);
-  if p_outcome = 'solved' then pts := coalesce((c.points->>p_world::text)::int, 0); end if;
+  if p_outcome = 'solved' then pts := coalesce((c.points->>p_world::text)::int, 0);
+  elsif p_outcome in ('skipped', 'partial') and ch.kind = 'semantic' and p_world > 0
+    and (p_outcome = 'partial' or (select count(*) from hx_guesses where squad_id = p_squad and world = p_world and seq = p_seq) >= 10) then
+    -- closeness counts: a skipped word (after 10+ guesses) or the word in play at the bell banks partial points
+    pts := hxi_sem_partial(p_squad, p_world, p_seq, coalesce((c.points->>p_world::text)::int, 0));
+  end if;
+  if p_outcome = 'partial' and pts = 0 then return; end if;
   -- Primary key (squad, world, seq) makes scoring idempotent: a challenge can only ever be resolved once.
   insert into hx_results (squad_id, world, seq, outcome, points, ms) values (p_squad, p_world, p_seq, p_outcome, pts, ms)
     on conflict do nothing;
@@ -642,10 +686,14 @@ begin
   if p_outcome = 'solved' then
     pr.score := pr.score + pts; pr.solved := pr.solved + 1; pr.streak := pr.streak + 1;
     pr.best_streak := greatest(pr.best_streak, pr.streak); pr.rec_ms := ms;
+  elsif p_outcome = 'partial' then
+    pr.score := pr.score + pts; if pr.rec_ms = 0 then pr.rec_ms := ms; end if;
   elsif p_outcome = 'skipped' then pr.skipped := pr.skipped + 1; pr.streak := 0;
+    pr.score := pr.score + pts; if pts > 0 then pr.rec_ms := ms; end if;
   else pr.failed := pr.failed + 1; pr.streak := 0;
   end if;
-  if p_world = 5 then
+  if p_outcome = 'partial' then st := pr.state;
+  elsif p_world = 5 then
     done := coalesce(pr.state->'done', '{}'::jsonb) || jsonb_build_object(p_seq::text, p_outcome);
     vaults := coalesce((pr.state->>'vaults')::int, 0);
     select count(*), count(*) filter (where value = 'solved') into n_done, n_solved from jsonb_each_text(done);
@@ -879,7 +927,7 @@ begin
   select * into c from hx_config where id = 1;
   select * into e from hx_event where id = 1;
   w := hxi_cur_world(e.phase);
-  return jsonb_build_object('ev', hxi_event_json(),
+  return jsonb_build_object('ev', hxi_event_json(), 'active', c.active,
     'config', to_jsonb(c) - 'host_hash',
     'lb_setting', e.lb_visible,
     'connected', (select count(*) from hx_players where last_seen > now() - interval '25 seconds'),
@@ -900,6 +948,25 @@ begin
         'members', (select coalesce(jsonb_agg(p.name || ' (' || coalesce(p.role, '—') || ')' order by hxi_role_ord(p.role)), '[]'::jsonb) from hx_players p where p.squad_id = s.id)) x
       from hx_squads s left join hxi_board() b on b.squad_id = s.id) q));
 end $$;
+
+create or replace function hxi_export() returns jsonb
+language sql security definer set search_path = public as $$
+  select jsonb_build_object('rows', (select coalesce(jsonb_agg(jsonb_build_object('rank', b.rnk, 'num', s.number, 'squad', s.name, 'total', b.total, 'rec_ms', b.rec,
+        'worlds', (select coalesce(jsonb_object_agg(p.world, jsonb_build_object('score', p.score, 'solved', p.solved, 'skipped', p.skipped, 'rec', p.rec_ms)), '{}'::jsonb)
+                   from hx_progress p where p.squad_id = s.id and p.world > 0),
+        'badges', (select coalesce(string_agg(a.key, ' '), '') from hx_ach a where a.squad_id = s.id),
+        'members', (select string_agg(p.name || ' [' || coalesce(p.role, '-') || coalesce(' ' || p.emp_id, '') || ']', '; ' order by hxi_role_ord(p.role)) from hx_players p where p.squad_id = s.id))
+      order by b.rnk, s.number), '[]'::jsonb) from hxi_board() b join hx_squads s on s.id = b.squad_id),
+      'final', hxi_final(true)) $$;
+
+create or replace function hxi_events_json() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('active', c.active,
+    'current', jsonb_build_object('name', c.event_name, 'event_date', c.event_date, 'venue', c.venue, 'phase', e.phase,
+      'players', (select count(*) from hx_players), 'squads', (select count(*) from hx_squads)),
+    'archive', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'event_date', a.event_date, 'venue', a.venue, 'players', a.players,
+        'squads', a.squads, 'ended_at', hxi_ms(a.ended_at), 'winner', a.results->'rows'->0->>'squad', 'top', a.results->'rows'->0->>'total') order by a.ended_at desc), '[]'::jsonb) from hx_archive a))
+  from hx_config c, hx_event e where c.id = 1 and e.id = 1 $$;
 
 create or replace function hx_host(p_secret text, p_action text default 'state', p_arg jsonb default '{}'::jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -1000,13 +1067,33 @@ begin
     update hx_event set phase = 'LOBBY', phase_started = now(), play_start = null, phase_ends = null, paused = false, paused_at = null,
       finalized = false, reveal_at = null, announcement = null, version = version + 1 where id = 1;
   elsif p_action = 'export' then
-    return jsonb_build_object('rows', (select coalesce(jsonb_agg(jsonb_build_object('rank', b.rnk, 'num', s.number, 'squad', s.name, 'total', b.total, 'rec_ms', b.rec,
-        'worlds', (select coalesce(jsonb_object_agg(p.world, jsonb_build_object('score', p.score, 'solved', p.solved, 'skipped', p.skipped, 'rec', p.rec_ms)), '{}'::jsonb)
-                   from hx_progress p where p.squad_id = s.id and p.world > 0),
-        'badges', (select coalesce(string_agg(a.key, ' '), '') from hx_ach a where a.squad_id = s.id),
-        'members', (select string_agg(p.name || ' [' || coalesce(p.role, '-') || coalesce(' ' || p.emp_id, '') || ']', '; ' order by hxi_role_ord(p.role)) from hx_players p where p.squad_id = s.id))
-      order by b.rnk, s.number), '[]'::jsonb) from hxi_board() b join hx_squads s on s.id = b.squad_id),
-      'final', hxi_final(true));
+    return hxi_export();
+  elsif p_action = 'events' then
+    return hxi_events_json();
+  elsif p_action = 'event_results' then
+    return coalesce((select results || jsonb_build_object('name', name, 'event_date', event_date, 'venue', venue) from hx_archive where id = (p_arg->>'id')::int), jsonb_build_object('error', 'not_found'));
+  elsif p_action = 'delete_event' then
+    delete from hx_archive where id = (p_arg->>'id')::int;
+    return hxi_events_json();
+  elsif p_action in ('create_event', 'end_event') then
+    if p_action = 'create_event' and length(btrim(coalesce(p_arg->>'event_name', ''))) < 3 then return jsonb_build_object('error', 'bad_name'); end if;
+    -- one live event at a time: the current one is saved to the archive, then cleared
+    if (select count(*) from hx_players) > 0 then
+      insert into hx_archive (name, event_date, venue, players, squads, results)
+      values (c.event_name, c.event_date, c.venue, (select count(*) from hx_players), (select count(*) from hx_squads), hxi_export());
+    end if;
+    delete from hx_progress where true; delete from hx_results where true; delete from hx_guesses where true; delete from hx_firsts where true; delete from hx_ach where true;
+    delete from hx_feed where true; delete from hx_world_log where true; delete from hx_rank_snap where true; delete from hx_photos where true; delete from hx_players where true; delete from hx_squads where true;
+    perform setval('hx_squad_no', 1, false);
+    update hx_event set phase = 'LOBBY', phase_started = now(), play_start = null, phase_ends = null, paused = false, paused_at = null,
+      finalized = false, reveal_at = null, announcement = null, final_cache = null, version = version + 1 where id = 1;
+    if p_action = 'create_event' then
+      update hx_config set active = true, event_name = left(btrim(p_arg->>'event_name'), 40), event_date = left(coalesce(p_arg->>'event_date', ''), 40),
+        venue = left(coalesce(p_arg->>'venue', ''), 60), display_key = replace(gen_random_uuid()::text, '-', '') where id = 1;
+    else
+      update hx_config set active = false where id = 1;
+    end if;
+    return hxi_events_json();
   else
     return jsonb_build_object('error', 'unknown_action');
   end if;

@@ -6,14 +6,15 @@ import { WORLDS, fmtClock, fmtRec, timeLeft, useServerNow, worldOf } from '@/lib
 import { downloadPng, renderPoster } from '@/lib/cards';
 import { SquadPhoto } from '@/components/Art';
 
-const MIN_BANK: Record<string, number> = { 1: 30, 2: 20, 3: 40, 4: 60, 5: 30 };
+const MIN_BANK: Record<string, number> = { 1: 40, 2: 28, 3: 60, 4: 80, 5: 40 };
 type Confirm = { title: string; body: string; word?: string; danger?: boolean; run: (typed: string) => void };
 
 export default function Host() {
   const [secret, setSecret] = useState(''); const [authed, setAuthed] = useState(false); const [err, setErr] = useState('');
   const [s, setS] = useState<any>(null); const [offset, setOffset] = useState(0); const [lat, setLat] = useState(0); const [lastOk, setLastOk] = useState(0); const [down, setDown] = useState(false);
   const [more, setMore] = useState(false); const [confirm, setConfirm] = useState<Confirm | null>(null); const [typed, setTyped] = useState('');
-  const [msg, setMsg] = useState(''); const [qr, setQr] = useState(''); const [form, setForm] = useState<any>(null); const [note, setNote] = useState('');
+  const [msg, setMsg] = useState(''); const [events, setEvents] = useState<any>(null); const [view, setView] = useState<'events' | 'dash'>('events'); const [nev, setNev] = useState({ event_name: '', event_date: '', venue: '' });
+  const [qr, setQr] = useState(''); const [form, setForm] = useState<any>(null); const [note, setNote] = useState('');
   const sec = useRef('');
   const now = useServerNow(offset, 250);
 
@@ -24,9 +25,14 @@ export default function Host() {
     if (r.ev) { setS(r); setOffset(r.ev.now - (t0 + Date.now()) / 2); setLat(Date.now() - t0); setLastOk(Date.now()); setDown(false); }
     return r;
   }, []);
+  const loadEvents = async () => { try { const r = await rpc<any>('hx_host', { p_secret: sec.current, p_action: 'events', p_arg: {} }, { retries: 1 }); if (!r.error) setEvents(r); } catch {} };
+  const evAct = async (action: string, arg: any = {}, ok = '') => {
+    try { const r = await rpc<any>('hx_host', { p_secret: sec.current, p_action: action, p_arg: arg }, { retries: 1 }); if (r.error) setNote(`Failed: ${r.error}`); else { setEvents(r); setForm(null); setNote(ok); await call().catch(() => {}); if (action === 'create_event') setView('dash'); } }
+    catch { setNote('Network error — check and retry.'); } setTimeout(() => setNote(''), 4000);
+  };
   const login = async (v: string) => {
     sec.current = v; setErr('');
-    try { const r = await call(); if (r.error) { setErr(r.error === 'locked_out' ? 'Too many attempts. Wait one minute.' : 'Wrong host passphrase.'); return; } sessionStorage.setItem('hx_host', v); setAuthed(true); }
+    try { const r = await call(); if (r.error) { setErr(r.error === 'locked_out' ? 'Too many attempts. Wait one minute.' : 'Wrong host passphrase.'); return; } sessionStorage.setItem('hx_host', v); setAuthed(true); loadEvents(); }
     catch { setErr('Cannot reach the server.'); }
   };
   useEffect(() => { const v = sessionStorage.getItem('hx_host'); if (v) login(v); /* eslint-disable-next-line */ }, []);
@@ -38,15 +44,62 @@ export default function Host() {
 
   if (!authed) return (
     <div className="min-h-screen grid place-items-center p-6 bg-[#0b0e17]"><div className="w-full max-w-sm space-y-4">
-      <h1 className="text-2xl font-bold">HEXAGLITCH · Host</h1><p className="text-dim text-sm">Enter the host passphrase set during setup.</p>
+      <h1 className="text-2xl font-bold">HEXAVERSE · Host</h1><p className="text-dim text-sm">Enter the host passphrase to create and run events.</p>
       <input className="field" type="password" placeholder="Host passphrase" value={secret} onChange={(e) => setSecret(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && login(secret)} autoFocus />
       {err && <p className="text-danger text-sm" role="alert">{err}</p>}
       <button className="btn-primary w-full" onClick={() => login(secret)}>Open dashboard</button></div></div>);
   if (!s || !form) return <div className="min-h-screen grid place-items-center text-dim">Loading…</div>;
 
+  const csvOf = (r: any, name: string) => {
+    const head = ['Rank', 'Squad #', 'Squad', 'Total', 'Recorded time (s)', ...[1, 2, 3, 4, 5].flatMap((x) => [`W${x} score`, `W${x} solved`]), 'Achievements', 'Members'];
+    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = (r.rows ?? []).map((x: any) => [x.rank, x.num, x.squad, x.total, Math.round(x.rec_ms / 1000), ...[1, 2, 3, 4, 5].flatMap((k) => [x.worlds?.[k]?.score ?? 0, x.worlds?.[k]?.solved ?? 0]), x.badges, x.members].map(esc).join(','));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [head.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv' })); a.download = `${name.replace(/\W+/g, '-')}-results.csv`; a.click();
+  };
+  if (view === 'events' || !s.active) {
+    const cur = events?.current; const live = !!events?.active;
+    return (
+      <div className="min-h-screen bg-[#0b0e17] text-white"><div className="max-w-3xl mx-auto p-5 space-y-5">
+        <header className="flex items-center gap-3"><h1 className="text-2xl font-bold flex-1">HEXAVERSE <span className="text-dim font-body text-base font-medium">· Events</span></h1>
+          {live && <button className="btn-ghost !min-h-[40px] text-xs" onClick={() => setView('dash')}>Open live dashboard →</button>}</header>
+        {note && <div role="status" className="rounded-xl border border-cyan bg-cyan/10 px-4 py-2 text-cyan font-semibold">{note}</div>}
+        <section className="holo rounded-2xl p-5 space-y-3">
+          <h2 className="text-xl font-bold">CREATE EVENT</h2>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <label className="text-sm text-dim">Event name<input className="field mt-1" placeholder="e.g. NEXUS 2026" maxLength={40} value={nev.event_name} onChange={(e) => setNev({ ...nev, event_name: e.target.value })} /></label>
+            <label className="text-sm text-dim">Date<input className="field mt-1" placeholder="e.g. 5 Dec 2026" maxLength={40} value={nev.event_date} onChange={(e) => setNev({ ...nev, event_date: e.target.value })} /></label>
+            <label className="text-sm text-dim">Venue<input className="field mt-1" placeholder="e.g. Siruseri Campus" maxLength={60} value={nev.venue} onChange={(e) => setNev({ ...nev, venue: e.target.value })} /></label>
+          </div>
+          <button className="btn-primary w-full text-lg" disabled={nev.event_name.trim().length < 3} onClick={() => (live && cur?.players > 0
+            ? ask({ title: 'Replace the live event?', danger: true, body: `“${cur.name}” has ${cur.players} players. It will be saved under Earlier events and a new empty event opens.`, run: () => evAct('create_event', nev, 'Event created') })
+            : evAct('create_event', nev, 'Event created'))}>Create event</button>
+          <p className="text-xs text-dim">One event is live at a time. Creating a new one saves the current one below and opens a fresh registration lobby.</p>
+        </section>
+        {live && cur && (<section className="card p-4 flex flex-wrap items-center gap-3" style={{ borderColor: '#34D399' }}>
+          <div className="flex-1 min-w-[200px]"><p className="label !text-win">● Live now</p><p className="font-display font-bold text-xl">{cur.name}</p>
+            <p className="text-sm text-dim">{[cur.event_date, cur.venue].filter(Boolean).join(' · ') || 'No date or venue set'} · {cur.players} players · {cur.squads} squads · {String(cur.phase).replace('_', ' ')}</p></div>
+          <button className="btn-primary !min-h-[44px] text-sm" onClick={() => setView('dash')}>Open dashboard</button>
+          <button className="btn-ghost !min-h-[44px] text-sm !text-danger" onClick={() => ask({ title: 'End and archive this event?', danger: true, body: 'Results are saved under Earlier events. Players, squads and photos are cleared and registration closes.', run: () => evAct('end_event', {}, 'Event archived') })}>End & archive</button>
+        </section>)}
+        <section className="space-y-2"><p className="label">Earlier events</p>
+          {events?.archive?.length ? events.archive.map((a: any) => (
+            <div key={a.id} className="card p-4 flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px]"><p className="font-display font-bold text-lg">{a.name}</p>
+                <p className="text-sm text-dim">{[a.event_date, a.venue].filter(Boolean).join(' · ') || new Date(a.ended_at).toLocaleDateString()} · {a.players} players · {a.squads} squads{a.winner ? ` · Winner: ${a.winner} (${a.top} pts)` : ''}</p>
+                <p className="text-xs text-dim">Ended {new Date(a.ended_at).toLocaleString()}</p></div>
+              <button className="btn-ghost !min-h-[40px] text-xs" onClick={async () => { const r = await rpc<any>('hx_host', { p_secret: sec.current, p_action: 'event_results', p_arg: { id: a.id } }); if (!r.error) csvOf(r, a.name); }}>Results CSV</button>
+              <button className="btn-ghost !min-h-[40px] text-xs !text-danger" onClick={() => ask({ title: `Delete “${a.name}”?`, danger: true, body: 'Its saved results are removed permanently.', run: () => evAct('delete_event', { id: a.id }, 'Event deleted') })}>Delete</button>
+            </div>)) : <p className="text-dim text-sm card p-4">No earlier events yet. Finished events appear here with their results.</p>}
+        </section>
+      </div>
+        {confirm && (<div className="fixed inset-0 z-50 bg-black/75 grid place-items-center p-6" role="alertdialog" aria-label={confirm.title}><div className="card p-6 max-w-md w-full space-y-4">
+          <h2 className="text-2xl font-bold">{confirm.title}</h2><p className="text-dim">{confirm.body}</p>
+          <div className="flex gap-3"><button className="btn-ghost flex-1" onClick={() => setConfirm(null)}>Cancel</button><button className="btn bg-danger text-white flex-1" onClick={() => { confirm.run(''); setConfirm(null); }}>Confirm</button></div></div></div>)}
+      </div>);
+  }
   const ev = s.ev; const phase: string = ev.phase; const w = worldOf(phase); const pre = phase === 'LOBBY' || phase === 'PRACTICE'; const over = phase === 'WINNER_REVEAL' || phase === 'COMPLETED';
   const left = timeLeft(ev, now); const ready = s.squads.filter((q: any) => q.ready).length; const onSquads = s.squads.filter((q: any) => q.on > 0).length;
-  const bankOk = Object.entries(MIN_BANK).every(([k, n]) => (s.bank[k] ?? 0) >= n) && s.sem_words >= 30;
+  const bankOk = Object.entries(MIN_BANK).every(([k, n]) => (s.bank[k] ?? 0) >= n) && s.sem_words >= 40;
   const healthy = !down && Date.now() - lastOk < 6000;
   const displayUrl = `${siteUrl()}/display/?k=${s.config.display_key}`;
   const saveCfg = () => act('config', { event_name: form.event_name, event_date: form.event_date, venue: form.venue, durations: Object.fromEntries(Object.entries(form.durations).map(([k, v]: any) => [k, Math.max(30, Math.round(Number(v) * 60))])), points: Object.fromEntries(Object.entries(form.points).map(([k, v]: any) => [k, Math.max(0, Math.round(Number(v)))])) }, 'Settings saved');
@@ -55,12 +108,12 @@ export default function Host() {
     const head = ['Rank', 'Squad #', 'Squad', 'Total', 'Recorded time (s)', ...[1, 2, 3, 4, 5].flatMap((x) => [`W${x} score`, `W${x} solved`]), 'Achievements', 'Members'];
     const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = r.rows.map((x: any) => [x.rank, x.num, x.squad, x.total, Math.round(x.rec_ms / 1000), ...[1, 2, 3, 4, 5].flatMap((k) => [x.worlds[k]?.score ?? 0, x.worlds[k]?.solved ?? 0]), x.badges, x.members].map(esc).join(','));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [head.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv' })); a.download = 'hexaglitch-results.csv'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [head.map(esc).join(','), ...lines].join('\r\n')], { type: 'text/csv' })); a.download = 'hexaverse-results.csv'; a.click();
   };
   const posters = async () => {
     const r = await call('export'); const pod = r.final?.podium ?? [];
     for (const e of pod) { const photo = await fetchPhoto(sec.current, e.squad, s.squads.find((q: any) => q.id === e.squad)?.pv ?? 0, true);
-      downloadPng(await renderPoster({ event: ev.name, date: ev.date, venue: ev.venue, place: e.place, squad: e.name, num: e.num, members: e.members, total: e.total, rec: e.rec, badges: e.badges, photo, emblem: e.emblem }), `HEXAGLITCH-place-${e.place}-${e.name.replace(/\W+/g, '-')}.png`); }
+      downloadPng(await renderPoster({ event: ev.name, date: ev.date, venue: ev.venue, place: e.place, squad: e.name, num: e.num, members: e.members, total: e.total, rec: e.rec, badges: e.badges, photo, emblem: e.emblem }), `HEXAVERSE-place-${e.place}-${e.name.replace(/\W+/g, '-')}.png`); }
   };
   const Tile = ({ n, l, c = 'text-white' }: { n: any; l: string; c?: string }) => <div className="card p-4"><p className={`font-display font-bold text-4xl ${c}`}>{n}</p><p className="label mt-1">{l}</p></div>;
   const Big = ({ children, onClick, cls = 'btn-ghost', disabled = false }: any) => <button disabled={disabled} onClick={onClick} className={`${cls} min-h-[72px] text-base w-full`}>{children}</button>;
@@ -71,6 +124,7 @@ export default function Host() {
         <h1 className="text-2xl font-bold flex-1">{ev.name} <span className="text-dim font-body text-base font-medium">· Host</span></h1>
         <span className={`chip ${healthy ? '!border-win text-win' : '!border-danger text-danger'}`}>● {healthy ? `System healthy · ${lat} ms` : 'Connection problem — retrying'}</span>
         <span className="chip">{phase.replace('_', ' ')}{ev.paused ? ' · PAUSED' : ''}</span>
+        <button className="btn-ghost !min-h-[40px] text-xs" onClick={() => { loadEvents(); setView('events'); }}>← Events</button>
         <a className="btn-ghost !min-h-[40px] text-xs" href={displayUrl} target="_blank" rel="noreferrer">Open projector display ↗</a>
       </header>
       {note && <div role="status" className="rounded-xl border border-cyan bg-cyan/10 px-4 py-2 text-cyan font-semibold">{note}</div>}
@@ -89,7 +143,7 @@ export default function Host() {
             <div className="grid sm:grid-cols-2 gap-3">
               <div className={`card p-4 ${bankOk ? '' : 'border-danger'}`}><p className="label mb-2">Question-bank health {bankOk ? '✓' : '— NOT READY'}</p>
                 {[1, 2, 3, 4, 5].map((k) => <p key={k} className="text-sm flex justify-between"><span style={{ color: WORLDS[k].c }}>{WORLDS[k].name}</span><span className={(s.bank[k] ?? 0) >= MIN_BANK[k] ? 'text-win' : 'text-danger'}>{s.bank[k] ?? 0} / min {MIN_BANK[k]}</span></p>)}
-                <p className="text-sm flex justify-between"><span className="text-dim">Semantic rank tables</span><span className={s.sem_words >= 30 ? 'text-win' : 'text-danger'}>{s.sem_words} words</span></p></div>
+                <p className="text-sm flex justify-between"><span className="text-dim">Semantic rank tables</span><span className={s.sem_words >= 40 ? 'text-win' : 'text-danger'}>{s.sem_words} words</span></p></div>
               <div className="card p-4"><p className="label mb-2">System health</p>
                 <p className="text-sm flex justify-between"><span className="text-dim">Database round trip</span><span className={lat < 800 ? 'text-win' : 'text-gold'}>{lat} ms</span></p>
                 <p className="text-sm flex justify-between"><span className="text-dim">Clock offset to server</span><span>{Math.round(offset)} ms</span></p>

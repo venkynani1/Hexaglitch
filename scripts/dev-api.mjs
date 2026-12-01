@@ -29,7 +29,7 @@ http.createServer((req, res) => {
     }
   });
 }).listen(port, () => {
-  console.log(`HEXAGLITCH dev API on http://localhost:${port}`);
+  console.log(`HEXAVERSE dev API on http://localhost:${port}`);
   console.log(`  host secret : ${secret}`);
   console.log(`  projector   : /display?k=${key}`);
 });

@@ -28,12 +28,12 @@ function base(h: number, accent = '#22D3EE') {
 }
 function wordmark(g: G, y: number, size = 92) {
   g.font = `700 ${size}px ${F}`; g.textBaseline = 'alphabetic';
-  const parts: [string, string][] = [['HE', '#fff'], ['X', '#22D3EE'], ['A', '#fff'], ['GLITCH', '#A855F7']];
+  const parts: [string, string][] = [['HE', '#fff'], ['X', '#22D3EE'], ['A', '#fff'], ['VERSE', '#A855F7']];
   const total = parts.reduce((a, [t]) => a + g.measureText(t).width, 0);
   let x = (W - total) / 2;
   for (const [t, col] of parts) {
     if (t === 'X') { g.fillStyle = '#A855F7'; g.fillText(t, x + 5, y); g.fillStyle = '#F43F7A'; g.fillText(t, x - 4, y); }
-    if (t === 'GLITCH') { const gr = g.createLinearGradient(x, 0, x + g.measureText(t).width, 0); gr.addColorStop(0, '#22D3EE'); gr.addColorStop(1, '#A855F7'); g.fillStyle = gr; } else g.fillStyle = col;
+    if (t === 'VERSE') { const gr = g.createLinearGradient(x, 0, x + g.measureText(t).width, 0); gr.addColorStop(0, '#22D3EE'); gr.addColorStop(1, '#A855F7'); g.fillStyle = gr; } else g.fillStyle = col;
     g.fillText(t, x, y); x += g.measureText(t).width;
   }
   g.textAlign = 'center'; g.fillStyle = '#22D3EE'; g.font = `600 26px ${F}`; g.fillText('U N L O C K .   D E C O D E .   D O M I N A T E .', W / 2, y + 48);
@@ -87,7 +87,7 @@ export async function renderAchievement(d: AchData): Promise<HTMLCanvasElement> 
   const H = 1680; const top3 = d.rank <= 3; const { c, g } = base(H, top3 ? '#FBBF24' : '#22D3EE');
   wordmark(g, 160, 80);
   g.textAlign = 'center'; g.fillStyle = top3 ? '#FBBF24' : '#34D399'; g.font = `700 34px ${F}`;
-  g.fillText(d.rank === 1 ? '★  HEXAGLITCH CHAMPION  ★' : top3 ? '★  PODIUM FINISHER  ★' : 'GLITCH SURVIVOR — MISSION COMPLETE', W / 2, 262);
+  g.fillText(d.rank === 1 ? '★  HEXAVERSE CHAMPION  ★' : top3 ? '★  PODIUM FINISHER  ★' : 'HEXAVERSE EXPLORER — MISSION COMPLETE', W / 2, 262);
   await photoBox(g, d.photo, d.emblem, 190, 300, 700, 525, `#${String(d.num).padStart(2, '0')}`);
   g.textAlign = 'center'; g.fillStyle = '#fff'; fit(g, d.name.toUpperCase(), 860, 72); g.fillText(d.name.toUpperCase(), W / 2, 920);
   g.fillStyle = '#22D3EE'; fit(g, `${d.role.toUpperCase()}  ·  ${d.squad.toUpperCase()}`, 860, 34, 600); g.fillText(`${d.role.toUpperCase()}  ·  ${d.squad.toUpperCase()}`, W / 2, 972);

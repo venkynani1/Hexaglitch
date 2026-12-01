@@ -1,4 +1,4 @@
-# HEXAGLITCH — The Ultimate Brain Race
+# HEXAVERSE — The Ultimate Brain Race
 
 Unlock. Decode. Dominate. A five-world multiplayer puzzle event for 100–150 people in one room: every player on their own phone browser, one host dashboard, one projector.
 
@@ -8,7 +8,7 @@ Unlock. Decode. Dominate. A five-world multiplayer puzzle event for 100–150 pe
 |---|---|---|
 | Game engine | Postgres functions: event state machine, squads, five puzzle evaluators, scoring, tiebreaks | `supabase/migrations/` |
 | Web app | Next.js + TypeScript + Tailwind, exported as a **static site** | `app/`, `components/`, `lib/` |
-| Content | 205 validated challenges (about half tech-themed), 41 semantic rank tables | `content/`, `data/` |
+| Content | 265 validated challenges (about half tech-themed), 41 semantic rank tables | `content/`, `data/` |
 | Tools | migrate, seed, bank validator, local API, tests, load simulator | `scripts/` |
 
 Browsers call the `hx_*` database functions directly over Supabase's REST endpoint. Every table has row-level security with no policies, so answer keys, tokens and photos are unreachable except through those functions. All timing uses persisted server timestamps: the event advances even if the host closes the dashboard.
@@ -42,7 +42,7 @@ npm run dev            # terminal 2: http://localhost:3000  (host passphrase: ho
 
 ```bash
 npm run bank:validate   # every challenge: answers in range, password solutions proven, rank files present
-npm run test:engine     # 115 engine acceptance tests on real migrations
+npm run test:engine     # 133 engine acceptance tests on real migrations
 npm run build && npm run test:ui    # 4 phones + host + projector play a whole event in headless Chrome
 npm run test:sim        # 160 bots, 40 squads, full automatic event with short rounds
 # Load-test the deployed project (resets the event first — never run during the real event):
