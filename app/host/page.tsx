@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { fetchPhoto, rpc } from '@/lib/api';
+import { fetchPhoto, rpc, siteUrl } from '@/lib/api';
 import { WORLDS, fmtClock, fmtRec, timeLeft, useServerNow, worldOf } from '@/lib/game';
 import { downloadPng, renderPoster } from '@/lib/cards';
 import { SquadPhoto } from '@/components/Art';
@@ -31,7 +31,7 @@ export default function Host() {
   };
   useEffect(() => { const v = sessionStorage.getItem('hx_host'); if (v) login(v); /* eslint-disable-next-line */ }, []);
   useEffect(() => { if (!authed) return; const t = setInterval(() => { call().catch(() => setDown(true)); }, 2000); return () => clearInterval(t); }, [authed, call]);
-  useEffect(() => { QRCode.toDataURL(window.location.origin + '/', { margin: 1, width: 520 }).then(setQr).catch(() => {}); }, []);
+  useEffect(() => { QRCode.toDataURL(siteUrl() + '/', { margin: 1, width: 520 }).then(setQr).catch(() => {}); }, []);
   useEffect(() => { if (s && !form) setForm({ event_name: s.config.event_name, event_date: s.config.event_date, venue: s.config.venue, durations: Object.fromEntries(Object.entries(s.config.durations).map(([k, v]: any) => [k, v / 60])), points: { ...s.config.points } }); }, [s, form]);
   const act = async (action: string, arg: any = {}, ok = '') => { try { const r = await call(action, arg); setNote(r.error ? `Failed: ${r.error}` : ok); } catch { setNote('Network error — action not confirmed. Check the status and retry.'); } setTimeout(() => setNote(''), 4000); };
   const ask = (c: Confirm) => { setTyped(''); setConfirm(c); };
@@ -48,7 +48,7 @@ export default function Host() {
   const left = timeLeft(ev, now); const ready = s.squads.filter((q: any) => q.ready).length; const onSquads = s.squads.filter((q: any) => q.on > 0).length;
   const bankOk = Object.entries(MIN_BANK).every(([k, n]) => (s.bank[k] ?? 0) >= n) && s.sem_words >= 30;
   const healthy = !down && Date.now() - lastOk < 6000;
-  const displayUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/display/?k=${s.config.display_key}`;
+  const displayUrl = `${siteUrl()}/display/?k=${s.config.display_key}`;
   const saveCfg = () => act('config', { event_name: form.event_name, event_date: form.event_date, venue: form.venue, durations: Object.fromEntries(Object.entries(form.durations).map(([k, v]: any) => [k, Math.max(30, Math.round(Number(v) * 60))])), points: Object.fromEntries(Object.entries(form.points).map(([k, v]: any) => [k, Math.max(0, Math.round(Number(v)))])) }, 'Settings saved');
   const exportCsv = async () => {
     const r = await call('export'); if (!r.rows) return;
@@ -77,7 +77,7 @@ export default function Host() {
 
       {pre ? (<>
         <section className="grid md:grid-cols-[300px_1fr] gap-5">
-          <div className="card p-4 text-center">{qr && <img src={qr} alt="Registration QR code" className="w-full rounded-xl bg-white" />}<p className="label mt-3">Players scan to register</p><p className="text-cyan text-sm break-all">{typeof window !== 'undefined' ? window.location.origin : ''}</p></div>
+          <div className="card p-4 text-center">{qr && <img src={qr} alt="Registration QR code" className="w-full rounded-xl bg-white" />}<p className="label mt-3">Players scan to register</p><p className="text-cyan text-sm break-all">{siteUrl()}</p></div>
           <div className="space-y-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><Tile n={ev.players} l="Participants" c="text-cyan" /><Tile n={ev.squads} l="Squads" c="text-glitch" /><Tile n={s.connected} l="Connected devices" c="text-win" /><Tile n={`${ready}/${ev.squads}`} l="Ready squads" c="text-gold" /></div>
             {s.unassigned > 0 && <p className="text-gold text-sm">{s.unassigned} registered player(s) have no squad yet. They are placed automatically when you start.</p>}

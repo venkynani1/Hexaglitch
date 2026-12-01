@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { rpc, store, fetchPhoto } from '@/lib/api';
+import { rpc, store, fetchPhoto, siteUrl } from '@/lib/api';
 import { ROLES, WORLDS, type Ev, type State } from '@/lib/game';
 import { avatarFromFile, compressSquadPhoto, fileToUrl, loadImage, type Crop } from '@/lib/img';
 import { downloadPdf, downloadPng, renderPass } from '@/lib/cards';
@@ -132,7 +132,7 @@ export function Lobby({ state, act, token, onNext }: { state: State; act: Act; t
   const sq = state.squad!; const me = state.me; const cap = me.role === 'captain';
   const [err, setErr] = useState(''); const [qr, setQr] = useState(''); const [copied, setCopied] = useState(false); const [showPin, setShowPin] = useState(false);
   const [editing, setEditing] = useState(false); const [nm, setNm] = useState(sq.name);
-  const link = typeof window !== 'undefined' ? `${window.location.origin}/?join=${sq.code}` : '';
+  const link = typeof window !== 'undefined' ? `${siteUrl()}/?join=${sq.code}` : '';
   useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 220, color: { dark: '#0A0D18', light: '#ffffff' } }).then(setQr).catch(() => {}); }, [link]);
   const run = async (fn: string, args = {}) => { setErr(''); try { const r = await act(fn, args); if (r.error) { setErr(errText(r.error)); sfx.bad(); } else sfx.ok(); return r; } catch { setErr('Connection problem. Try again.'); } };
   const share = async () => {
@@ -258,7 +258,7 @@ export function PassScreen({ state, token, onDone }: { state: State; token: stri
     (async () => {
       const photo = await fetchPhoto(token, sq.id, sq.pv, true);
       const c = await renderPass({ event: state.ev.name, date: state.ev.date, venue: state.ev.venue, name: me.name, role: ROLES[me.role || '']?.name || 'Player', squad: sq.name, num: sq.num,
-        pid: me.id, photo, emblem: sq.emblem, verifyUrl: `${window.location.origin}/v/?id=${me.id}` });
+        pid: me.id, photo, emblem: sq.emblem, verifyUrl: `${siteUrl()}/v/?id=${me.id}` });
       if (live) { canvas.current = c; setUrl(c.toDataURL('image/jpeg', 0.9)); }
     })();
     return () => { live = false; };

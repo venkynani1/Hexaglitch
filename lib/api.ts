@@ -43,3 +43,10 @@ export function fetchPhoto(auth: string, squad: number, pv: number, full = false
   }
   return photoCache.get(k)!;
 }
+
+// Public address used in every QR code and share link. Set NEXT_PUBLIC_SITE_URL at build time so codes
+// always point at the public domain, even when the host opens the dashboard on a protected deployment URL.
+export function siteUrl(): string {
+  const fixed = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
+  return fixed || (typeof window !== 'undefined' ? window.location.origin : '');
+}

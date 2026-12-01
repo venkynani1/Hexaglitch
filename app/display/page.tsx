@@ -3,7 +3,7 @@
 // never answers, clues, password strings or upcoming puzzles (the server does not send them here).
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { rpc } from '@/lib/api';
+import { rpc, siteUrl } from '@/lib/api';
 import { WORLDS, fmtClock, timeLeft, useServerNow, worldOf, type Entry } from '@/lib/game';
 import { Backdrop, Logo, Portal, SquadPhoto, WorldArt } from '@/components/Art';
 import { Board, PodiumCard } from '@/components/Finale';
@@ -12,7 +12,7 @@ export default function Display() {
   const [d, setD] = useState<any>(null); const [key, setKey] = useState<string | null>(null); const [offset, setOffset] = useState(0); const [bad, setBad] = useState(false); const [down, setDown] = useState(false);
   const [qr, setQr] = useState(''); const [spot, setSpot] = useState(0);
   const now = useServerNow(offset, 200); const fails = useRef(0);
-  useEffect(() => { setKey(new URLSearchParams(window.location.search).get('k') || ''); QRCode.toDataURL(window.location.origin + '/', { margin: 1, width: 900 }).then(setQr).catch(() => {}); document.documentElement.style.setProperty('--vh', '100vh'); }, []);
+  useEffect(() => { setKey(new URLSearchParams(window.location.search).get('k') || ''); QRCode.toDataURL(siteUrl() + '/', { margin: 1, width: 900 }).then(setQr).catch(() => {}); document.documentElement.style.setProperty('--vh', '100vh'); }, []);
   useEffect(() => {
     if (key === null) return; let stop = false;
     const tick = async () => {
@@ -29,7 +29,7 @@ export default function Display() {
   if (!d) return <div className="h-screen grid place-items-center"><Logo size={80} tagline /></div>;
   const ev = d.ev; const phase: string = ev.phase; const w = worldOf(phase); const left = timeLeft(ev, now); const th = w ? WORLDS[w] : null;
   const intro = w !== null && w > 0 && ev.play && now < ev.play; const auth = d.photos ? key : null;
-  const origin = typeof window !== 'undefined' ? window.location.host : '';
+  const origin = siteUrl().replace(/^https?:\/\//, '');
   const feed = (d.feed ?? []).filter((f: any) => f.kind !== 'HOST');
 
   let body: React.ReactNode;
