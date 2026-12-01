@@ -19,7 +19,7 @@ const pw = (p: { rules: Rule[]; solution: string }, lock?: string): Item =>
   ({ kind: 'password', lock, pub: { title: lock ? 'PASSWORD LOCK' : 'CRACK THE PASSWORD', rules: p.rules }, sec: { solution: p.solution } });
 
 const worlds: Record<number, Item[]> = {
-  0: [...practice, sem(secrets.find((s) => s.sem === 200)!), pw({ rules: passwords[0].rules.slice(0, 3), solution: 'Practice1' })],
+  0: [...practice, sem(secrets.find((s) => s.sem === 200)!), pw({ rules: passwords[0].rules.slice(0, 3), solution: 'PracticeJava' })],
   1: secrets.filter((s) => s.sem < 100).map((s) => sem(s)),
   2: passwords.map((p) => pw(p)),
   3: connections,

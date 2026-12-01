@@ -124,9 +124,15 @@ try {
   await type(cap, 'footer input', 'keyboard'); await click(cap, 'Submit'); await waitText(cap, 'SORT THE GROUPS', 5000); await shot(cap, 'connection-groups');
   // ── world 4 ──
   check('Glitch District opens', await next('World 04 unlocked')); await waitText(cap, 'TRICK QUESTION', 12000); await shot(cap, 'glitch-trick');
-  await type(cap, 'footer input', '12'); await click(cap, 'Submit'); await waitText(cap, 'COLOUR CLASH', 5000); await shot(cap, 'glitch-stroop');
-  await cap.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Blue').click()); await click(cap, 'Lock in answer'); await sleep(900);
-  for (const s of [2, 3]) { await type(cap, 'footer input', ans(4, s)); await click(cap, 'Submit'); await sleep(900); }
+  const raw = (w, seq) => bank.find((x) => x.world === w && x.seq === seq);
+  for (let seq = 0; seq < 8; seq++) {  // general and tech challenges alternate
+    const c = raw(4, seq);
+    if (c.pub.visual?.t === 'stroop') await shot(cap, 'glitch-stroop');
+    if (seq === 1) await shot(cap, 'glitch-tech');
+    if (c.kind === 'text') { await type(cap, 'footer input', c.sec.accept[0]); await click(cap, 'Submit'); }
+    else { const label = String(c.pub.options[c.sec.answer]); await cap.evaluate((t) => [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === t).click(), label); await click(cap, 'Lock in answer'); }
+    await sleep(900);
+  }
   await waitText(cap, 'SPOT THE DIFFERENCE', 5000); await shot(cap, 'glitch-grid');
   check('five-in-a-row world flow works', await has(cap, 'streak'));
   // ── world 5 ──

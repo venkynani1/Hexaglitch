@@ -6,7 +6,7 @@ Run in the build sandbox against the real migrations on in-process Postgres 16 (
 
 | Suite | Result |
 |---|---|
-| Challenge bank validation | Challenge bank: W0=6  W1=34  W2=22  W3=46  W4=64  W5=30 total=202 — all valid |
+| Challenge bank validation | Challenge bank: W0=6  W1=34  W2=22  W3=46  W4=67  W5=30 total=205 — all valid |
 | Engine acceptance tests | 115 passed, 0 failed |
 | Browser end-to-end (4 phones, host, projector) | 38 passed, 0 failed |
 | Whole-event simulation | see below |
@@ -26,7 +26,7 @@ top 3: Atomic Sparks 5400 | Electric Titans 5175 | Electric Wizards 5150
 
 ## Live database checks (Supabase, Mumbai, shared free-tier project)
 
-- Migrations and seed applied: 202 challenges, 41 rank tables (820,000 rows), database about 86 MB. All tables RLS-locked; a direct table read with the public key returns nothing; 19 `hx_*` functions callable, 0 internal ones exposed.
+- Migrations and seed applied: 205 challenges, 41 rank tables (820,000 rows), database about 86 MB. All tables RLS-locked; a direct table read with the public key returns nothing; 19 `hx_*` functions callable, 0 internal ones exposed.
 - A full automatic event (160 bot players, 40 squads, 30-second worlds) ran to COMPLETED on the live database with no host input after START.
 - That run found a real defect: Supabase rejects `DELETE` without `WHERE` for API sessions, so START/reset/wipe failed. Fixed (`where true`) and re-verified live.
 - Server-side cost per `hx_state` call, measured inside the database: 1.1–2.7 ms during worlds, 4.3 ms during the reveal (was 20 ms before the final board was cached in migration 0003). At ~80 polls per second that is roughly 0.2 CPU-seconds per second.
@@ -45,8 +45,8 @@ top 3: Atomic Sparks 5400 | Electric Titans 5175 | Electric Wizards 5150
 | Mobile keyboard usability | **Not verified** | layout follows the visual viewport; needs real iOS/Android |
 | Semantic ranking correctness | Pass | rank equals precomputed GloVe rank; unknown words rejected |
 | Password puzzle solvability | Pass | 28 puzzles solved server-side; browser and server validators agree |
-| Challenge-bank validity | Pass | 202 challenges |
-| Correct answer evaluation | Pass | every accept-list entry accepted, garbage rejected, all 64 Glitch answers played |
+| Challenge-bank validity | Pass | 205 challenges |
+| Correct answer evaluation | Pass | every accept-list entry accepted, garbage rejected, all 67 Glitch answers played |
 | Automatic next question | Pass | engine + browser |
 | Round timer accuracy | Pass (logic) | phases chain on stored timestamps; intro 8 s + exact duration |
 | Automatic world transitions | Pass | simulation: no host input after START |

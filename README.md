@@ -8,7 +8,7 @@ Unlock. Decode. Dominate. A five-world multiplayer puzzle event for 100–150 pe
 |---|---|---|
 | Game engine | Postgres functions: event state machine, squads, five puzzle evaluators, scoring, tiebreaks | `supabase/migrations/` |
 | Web app | Next.js + TypeScript + Tailwind, exported as a **static site** | `app/`, `components/`, `lib/` |
-| Content | 202 validated challenges, 41 semantic rank tables | `content/`, `data/` |
+| Content | 205 validated challenges (about half tech-themed), 41 semantic rank tables | `content/`, `data/` |
 | Tools | migrate, seed, bank validator, local API, tests, load simulator | `scripts/` |
 
 Browsers call the `hx_*` database functions directly over Supabase's REST endpoint. Every table has row-level security with no policies, so answer keys, tokens and photos are unreachable except through those functions. All timing uses persisted server timestamps: the event advances even if the host closes the dashboard.
