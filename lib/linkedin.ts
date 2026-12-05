@@ -3,7 +3,7 @@
 // keeps the names as text and the screen reminds people to re-select them.
 import { BADGES, ROLES, ordinal, type State } from './game';
 
-export const LINKEDIN_PEOPLE = ['Vinod Chandran', 'Satyendu Mohanty', 'Krishna Balagurunathan', 'ShyamalaLakshmi I', 'Babu Duraiswamy', 'Chellameena A', 'Sudha G', 'Annsen V', 'Gokulakrishnan K', 'Kirit Balasubramaniam', 'Venkatesan Ramadass', 'Nishanth S'];
+export const LINKEDIN_PEOPLE = ['Vinod Chandran', 'Satyendu Mohanty', 'Krishna Balagurunathan', 'ShyamalaLakshmi I', 'Babu Duraiswamy', 'Chellameena A', 'Sudha G', 'Annsen V', 'Gokulakrishnan K', 'Kirit Balasubramaniam', 'Venkatesan Ramadass', 'Nishanth S', 'Hari Krishnan'];
 // the pages, then Venkatesh Ragipati as the very last tag
 export const LINKEDIN_PAGES = ['Hexaware Technologies', 'Mavericks 360 from Hexaware', 'Venkatesh Ragipati'];
 export const LINKEDIN_TAGS = '#NEXUS2026 #Hexaware #HexawareTechnologies #Mavericks360 #FutureHexawarian #CampusToCorporate #PreOnboardingExperience #FutureOfWork #YoungProfessionals #Creativity #Collaboration #LearningJourney #NewBeginnings';
